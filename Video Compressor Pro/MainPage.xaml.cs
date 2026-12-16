@@ -31,8 +31,102 @@ public sealed partial class MainPage : Page
         };
         foreach (var control in new[] { Resolution, Frames, Sound })
             control.SelectionChanged += (_, _) => UpdateEstimate();
+        Appearance.SelectionChanged += (_, _) => ApplyTheme();
         Loaded += Probe;
         Rate.ValueChanged += (_, _) => UpdateEstimate();
+    }
+
+    private Preferences preferences = new();
+    private string? statePath;
+
+    private void ApplyTheme()
+    {
+        if (window?.Content is FrameworkElement root)
+            root.RequestedTheme = Appearance.SelectedIndex switch
+            {
+                1 => ElementTheme.Light, 2 => ElementTheme.Dark, _ => ElementTheme.Default
+            };
+    }
+
+    private Choices Capture() => new(Method.SelectedIndex, Rate.Value, Resolution.SelectedIndex,
+        Frames.SelectedIndex, Sound.SelectedIndex, Hardware.IsChecked == true, Retry.IsChecked == true,
+        PreferHevc.IsChecked == true);
+
+    private void Restore(Choices choices)
+    {
+        Method.SelectedIndex = choices.Method;
+        Rate.Value = choices.Value;
+        Resolution.SelectedIndex = choices.Resolution;
+        Frames.SelectedIndex = choices.Frames;
+        Sound.SelectedIndex = choices.Sound;
+        Hardware.IsChecked = choices.Hardware;
+        Retry.IsChecked = choices.Retry;
+        PreferHevc.IsChecked = choices.Hevc;
+        UpdateEstimate();
+    }
+
+    private void RefreshLibrary()
+    {
+        Saved.ItemsSource = preferences.Presets.Select(x => x.Name).ToArray();
+        Recent.ItemsSource = preferences.History.Select(x =>
+            $"{x.When.LocalDateTime:g} · {(x.Hevc ? "HEVC" : "H.264")} · {Summary(x.Output, Savings.Compare(x.Original, x.Output))}").ToArray();
+    }
+
+    private void Persist()
+    {
+        if (statePath == null) return;
+        try
+        {
+            preferences.Save(statePath);
+            Notice.Text = "Local changes saved.";
+        }
+        catch (Exception) { Notice.Text = "Could not save locally. Changes remain in memory."; }
+    }
+
+    private void SaveDefaults(object sender, RoutedEventArgs args)
+    {
+        var choices = Capture();
+        if (!choices.Valid()) { Notice.Text = "Check the compression value."; return; }
+        preferences.Defaults = choices;
+        preferences.Theme = Appearance.SelectedIndex;
+        Persist();
+    }
+
+    private void AddPreset(object sender, RoutedEventArgs args)
+    {
+        var name = PresetName.Text.Trim();
+        var choices = Capture();
+        if (name.Length == 0 || !choices.Valid() || preferences.Presets.Count >= 20 ||
+            preferences.Presets.Any(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            Notice.Text = "Use valid settings and a unique preset name (up to 20 presets).";
+            return;
+        }
+        preferences.Presets.Add(new(name, choices));
+        RefreshLibrary();
+        Saved.SelectedIndex = preferences.Presets.Count - 1;
+        PresetName.Text = "";
+        Persist();
+    }
+
+    private void ApplyPreset(object sender, RoutedEventArgs args)
+    {
+        if (Saved.SelectedIndex >= 0) Restore(preferences.Presets[Saved.SelectedIndex].Options);
+    }
+
+    private void RemovePreset(object sender, RoutedEventArgs args)
+    {
+        if (Saved.SelectedIndex < 0) return;
+        preferences.Presets.RemoveAt(Saved.SelectedIndex);
+        RefreshLibrary();
+        Persist();
+    }
+
+    private void ClearHistory(object sender, RoutedEventArgs args)
+    {
+        preferences.History.Clear();
+        RefreshLibrary();
+        Persist();
     }
 
     private bool hevcAvailable;
@@ -40,6 +134,22 @@ public sealed partial class MainPage : Page
     private async void Probe(object sender, RoutedEventArgs args)
     {
         Loaded -= Probe;
+        try
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(ApplicationData.Current.LocalFolder.Path, "Preferences"));
+            var file = Path.Combine(directory.FullName, "state-v1.json");
+            preferences = Preferences.Load(file);
+            statePath = file;
+            Appearance.SelectedIndex = preferences.Theme;
+            ApplyTheme();
+            Restore(preferences.Defaults);
+            RefreshLibrary();
+        }
+        catch (Exception)
+        {
+            statePath = null;
+            Notice.Text = "Local settings unavailable. Changes will last only for this session.";
+        }
         hevcAvailable = await EncodingOptions.SupportsHevc();
         PreferHevc.IsEnabled = hevcAvailable;
         CodecNote.Text = hevcAvailable
@@ -143,7 +253,7 @@ public sealed partial class MainPage : Page
 
     private void LockInputs()
     {
-        Advanced.IsEnabled = Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Start.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = false;
+        Library.IsEnabled = Advanced.IsEnabled = Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Start.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = false;
         Bar.Value = Overall.Value = 0;
         Status.Text = "";
     }
@@ -153,7 +263,7 @@ public sealed partial class MainPage : Page
         active?.Dispose();
         active = null;
         Stop.IsEnabled = false;
-        Advanced.IsEnabled = Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = true;
+        Library.IsEnabled = Advanced.IsEnabled = Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = true;
         Start.IsEnabled = inputs.Any(item => PlanFor(item) != null);
         if (closing) window.Close();
     }
@@ -270,6 +380,11 @@ public sealed partial class MainPage : Page
                 if (plan.Target > 0)
                     Actual.Text += $"\nTarget deviation {plan.Deviation(output.Bytes):+0.00;-0.00;0}%";
                 var codec = output.Used.Options?.Hevc == true ? "HEVC" : plan.Options?.Hevc == true ? "H.264 fallback" : "H.264";
+                if (item.Bytes > 0)
+                {
+                    preferences.Record(new(DateTimeOffset.Now, item.Bytes, output.Bytes, output.Used.Options?.Hevc == true));
+                    Persist();
+                }
                 Results.Items.Add($"{output.File.Name} · {codec} · {Summary(output.Bytes, Savings.Compare(item.Bytes, output.Bytes))}");
             }, (i, error) =>
             {
@@ -290,6 +405,7 @@ public sealed partial class MainPage : Page
         catch (Exception) { Status.Text = "Could not finish. Check destination permissions and disk space."; }
         finally
         {
+            RefreshLibrary();
             batch = null;
             Pause.IsEnabled = false;
             Pause.Content = "Pause after current";

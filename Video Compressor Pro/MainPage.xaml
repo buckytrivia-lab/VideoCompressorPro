@@ -74,6 +74,25 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+                <Expander x:Name="Library" Header="Preferences, presets and history" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="10">
+                        <ComboBox x:Name="Appearance" Header="Theme" SelectedIndex="0">
+                            <x:String>System</x:String><x:String>Light</x:String><x:String>Dark</x:String>
+                        </ComboBox>
+                        <Button Content="Save current settings and theme" Click="SaveDefaults" />
+                        <TextBox x:Name="PresetName" Header="New preset name" MaxLength="40" />
+                        <Button Content="Save new preset" Click="AddPreset" />
+                        <ComboBox x:Name="Saved" Header="Custom presets" HorizontalAlignment="Stretch"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Content="Apply" Click="ApplyPreset" />
+                            <Button Content="Remove" Click="RemovePreset" />
+                        </StackPanel>
+                        <TextBlock Text="Last 50 outputs · no file names or paths" TextWrapping="Wrap" />
+                        <ListView x:Name="Recent" MaxHeight="180" SelectionMode="None" AutomationProperties.Name="Local history" />
+                        <Button Content="Clear history" Click="ClearHistory" />
+                    </StackPanel>
+                </Expander>
+                <TextBlock x:Name="Notice" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="12">
                     <Button x:Name="Start" Content="Compress…" Click="Encode" IsEnabled="False" AccessKey="C"
                             Style="{StaticResource AccentButtonStyle}" />

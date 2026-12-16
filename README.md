@@ -6,7 +6,7 @@ Select one or more local videos. Choose a video, enter whole video kbps (1 to 10
 
 Import displays stored dimensions, orientation, duration, reported frame rate, video and audio stream information and an optional Windows thumbnail. Changing the bitrate recalculates the estimated payload without decoding the video again. Compare the measured result with the source after encoding. Low-rate and quality warnings are heuristics. Metadata supplied by Windows can be absent or inaccurate, especially with variable frame rates. Missing essential stream information can prevent encoding.
 
-Planned work includes comparisons, custom presets, history and System, Light and Dark themes. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
+Storage comparisons, presets, history and themes are available. Visual polish and Store preparation remain pending. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
 
 ## Development
 
@@ -48,3 +48,7 @@ Choose or drop multiple videos to replace the current selection. Preview and est
 ## M7
 
 Expand Video and audio for a short-edge limit, fps cap, AAC bitrate or audio removal. HEVC preference requires reported encoder and decoder availability. Rejected setup or failed output validation falls back to H.264 and identifies the codec in results. Check playback, aspect and audio sync on each device.
+
+## M8
+
+Under Preferences, select System, Light or Dark and save current settings and theme to restore them at launch. Add, apply or remove up to 20 named presets. History keeps the last 50 successful outputs locally by time, codec and byte counts. Clear history removes those entries without touching videos.

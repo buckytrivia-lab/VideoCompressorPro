@@ -63,3 +63,7 @@ Batch runs one asynchronous operation at a time on the captured context. Cancell
 ## M7
 
 Limits preserve smaller inputs, round scaled dimensions to even values and keep fractional rates below the cap. The same audio budget drives profile, estimate and target allocation. A 720p HEVC trial reported 1280×736 on this machine. Reject mismatched dimensions even when an encoder is advertised. No codec is redistributed. Runtime errors remain isolated job failures. Review distribution terms before release.
+
+## M8
+
+The packaged local folder holds a versioned UTF-8 JSON document using source-generated System.Text.Json metadata. Replace using an exclusive temporary file in the same directory. An unreadable schema disables writes to preserve existing data. No media paths, thumbnails or file names are recorded. Test interactive theme switching, restart, preset application and clear history. Concurrent windows can overwrite each other’s settings.

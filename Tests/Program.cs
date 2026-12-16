@@ -11,6 +11,31 @@ var manifest = XDocument.Load(Path.Combine(app, "Package.appxmanifest"));
 var project = XDocument.Load(Path.Combine(app, "Video Compressor Pro.csproj"));
 var tests = new (string Name, Action Run)[]
 {
+    ("Preferences, custom presets, history and corruption handling", () =>
+    {
+        var dir = Directory.CreateTempSubdirectory("vcp-state-");
+        try
+        {
+            var path = Path.Combine(dir.FullName, "state.json");
+            var state = Preferences.Load(path);
+            state.Theme = 2;
+            state.Defaults = new Choices(2, 0.125, 3, 2, 1, false, true, true);
+            state.Presets.Add(new("Travel", state.Defaults));
+            for (int i = 1; i <= 55; i++) state.Record(new(DateTimeOffset.UnixEpoch, 100, i, false));
+            state.Save(path);
+            var copy = Preferences.Load(path);
+            Require(copy.Theme == 2 && copy.Defaults == state.Defaults && copy.Presets.Single() == state.Presets.Single(), "restore");
+            Require(copy.History.Count == 50 && copy.History[0].Output == 55, "bounded history");
+            copy.History.Clear();
+            copy.Save(path);
+            Require(Preferences.Load(path).History.Count == 0, "clear");
+            File.WriteAllText(path, "{\"Version\":42}");
+            try { Preferences.Load(path); throw new Exception("accepted unknown schema"); }
+            catch (InvalidDataException) { }
+            Require(!new Choices(3, 105).Valid(), "invalid preset");
+        }
+        finally { dir.Delete(true); }
+    }),
     ("Advanced options, portrait fit, no upscale and AAC allocation", () =>
     {
         var opt = new EncodingOptions(720, 30, 96000);
