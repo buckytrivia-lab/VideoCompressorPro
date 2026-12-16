@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Video Compressor Pro (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Video Compressor Pro (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

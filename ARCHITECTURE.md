@@ -1,0 +1,39 @@
+﻿# Architecture
+
+## Current boundaries
+
+The existing Video Compressor Pro.slnx contains the packaged WinUI project in Video Compressor Pro/ and the portable console project in Tests/. App activates MainWindow, which owns the title bar and navigates to MainPage. Keep these files at their original paths and retain Video_Compressor_Pro. The test runner reads solution and project files without loading WinUI. Neither project references the converter.
+
+Use one application project until actual reuse or test isolation warrants a library. The shell currently has no business state. Add folders and types only when implementing their first consumer. Prefer constructor parameters to a container. Introduce an interface when a real platform boundary needs a substitute for tests.
+
+## Planned responsibilities
+
+| Location under the app | Responsibility |
+|---|---|
+| Existing shell and future Views/ | Window lifetime, pickers, accessible XAML and UI dispatch |
+| ViewModels/ | Bindable state, commands, validation messages and progress presentation |
+| Models/ | Immutable source metadata, requests, plans and results with explicit units |
+| Services/Analysis/ | Read native metadata and distinguish unknown values from zero |
+| Services/Compression/ | Keep pure bitrate planning separate from native profile creation, preparation, execution and cancellation |
+| Services/Queue/ | Own job transitions, ordering and pause boundaries independent of window lifetime |
+| Services/Files/ | Reserve unique temporary destinations, validate output and publish without replacement |
+| Services/Settings/ and Services/History/ | Separate versioned preferences from clearable, minimal local records |
+| Services/Diagnostics/ | Local, redacted failure details without media paths or telemetry |
+
+A future view model submits a request. Analysis supplies source facts, a planner evaluates constraints and the native service executes the plan. Only validated output becomes a successful result. Keep long work off the UI thread and marshal display changes to the UI. Test pure decisions independently of device integration, then use synthetic clips for Windows-specific checks.
+
+## Read-only reference findings
+
+NativeVideoConverter separates MediaInfoService, EncodingPlan, OutputFile, WindowsTranscodingService, view models and history. Its native path requests hardware acceleration, forces re-encoding, creates an exclusive partial file and prepares the transcode. Adopt these safety boundaries after validation. Its file-based C# tests include selected sources. Here a solution console project preserves the lightweight command-line approach without importing converter files. No converter runtime, data, signing identity or build output is shared.
+
+## Feasibility and validation plan
+
+**Evidence in M1** covers the existing API usage in reference source, independent manifest identity and this solution's build and configuration checks. No media operation was run. All behavior below is a proposal requiring experiments.
+
+Start M2 with MediaTranscoder and MediaEncodingProfile for MP4/H.264. Check preparation results, validate actual decodability, duration and sync, and measure output. A hardware preference alone cannot establish which encoder ran. Compare hardware-preferred and software-requested runs on the GTX 1650 machine and other devices. Record driver, timing, bitrate and quality differences. Only consider direct Media Foundation work for a demonstrated API gap.
+
+For a future target of B bytes and duration D seconds, estimate video bits per second as 8 × (B − reserved container bytes) / D − total retained audio bits per second. Reject invalid durations, overflow and budgets below tested limits. Define decimal MB and GB and distinguish percentage saved from percentage retained in the UI. Account for silent input, audio rounding and multiple tracks. Measure MP4 overhead by clip duration and sample count. Short clips can spend a disproportionate share on headers.
+
+Requested rates may drift with driver, scene complexity and rate control. Measure absolute and relative size error before choosing tolerances. Consider at most one user-visible retry from the original when an overshoot exceeds tolerance and a lower rate remains viable. Respect cancellation and available space. Never promise exact size or lossless output. Already compressed inputs may grow. Warn about aggressive targets, compare quality and report negative savings honestly.
+
+Treat HEVC decode and encode as separate capabilities. Validate installed components, hardware, playback compatibility and applicable distribution and licensing terms before offering it. Do not bundle codecs or assume entitlement. Keep H.264 available where supported and explain any proposed codec change. No licensing determination has been made.
