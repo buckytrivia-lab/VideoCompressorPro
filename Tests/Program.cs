@@ -11,6 +11,31 @@ var manifest = XDocument.Load(Path.Combine(app, "Package.appxmanifest"));
 var project = XDocument.Load(Path.Combine(app, "Video Compressor Pro.csproj"));
 var tests = new (string Name, Action Run)[]
 {
+    ("Sequential jobs, isolated failure and pause boundary", () =>
+    {
+        var batch = new Batch();
+        var order = new List<int>();
+        var task = batch.RunAsync(3, i =>
+        {
+            order.Add(i);
+            if (i == 0) batch.Toggle();
+            if (i == 1) throw new IOException();
+            return Task.CompletedTask;
+        }, (_, _) => { }, () => { }, default);
+        Require(!task.IsCompleted && order.SequenceEqual(new[] { 0 }), "pause");
+        batch.Toggle();
+        Require(task.GetAwaiter().GetResult() == 1 && order.SequenceEqual(new[] { 0, 1, 2 }), "resume");
+    }),
+    ("Cancellation interrupts a paused queue", () =>
+    {
+        using var token = new CancellationTokenSource();
+        var batch = new Batch();
+        batch.Toggle();
+        var task = batch.RunAsync(1, _ => throw new Exception("ran"), (_, _) => { }, () => { }, token.Token);
+        token.Cancel();
+        try { task.GetAwaiter().GetResult(); throw new Exception("ignored"); }
+        catch (OperationCanceledException) { }
+    }),
     ("Presets respond to dimensions, fps and source limits", () =>
     {
         double Rate(Mode m, uint input = 0) => Plan.Preset(m, 1920, 1080, 30, input)!.Rate;

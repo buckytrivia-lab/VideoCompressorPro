@@ -28,10 +28,10 @@
                             <TextBlock Text="Source" Style="{StaticResource SubtitleTextBlockStyle}" />
                             <Button x:Name="Open" Click="Choose" AccessKey="O">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <SymbolIcon Symbol="OpenFile" /><TextBlock Text="Choose video" />
+                                    <SymbolIcon Symbol="OpenFile" /><TextBlock Text="Choose videos" />
                                 </StackPanel>
                             </Button>
-                            <TextBlock x:Name="DropHint" Text="Or drop a local video here" TextWrapping="Wrap" />
+                            <TextBlock x:Name="DropHint" Text="Or drop local videos here" TextWrapping="Wrap" />
                             <Image x:Name="Preview" MaxHeight="160" Stretch="Uniform" AutomationProperties.Name="Preview" />
                             <TextBlock x:Name="Details" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                         </StackPanel>
@@ -64,7 +64,12 @@
                             Style="{StaticResource AccentButtonStyle}" />
                     <Button x:Name="Stop" Content="Cancel" Click="Cancel" IsEnabled="False" />
                 </StackPanel>
+                <Button x:Name="Pause" Content="Pause after current" IsEnabled="False" Click="TogglePause" />
+                <TextBlock Text="Current video" />
                 <ProgressBar x:Name="Bar" Maximum="100" AutomationProperties.Name="Compression progress" />
+                <TextBlock Text="Overall progress" />
+                <ProgressBar x:Name="Overall" Maximum="100" AutomationProperties.Name="Overall progress" />
+                <ListView x:Name="Results" MaxHeight="200" SelectionMode="None" AutomationProperties.Name="Job results" />
                 <TextBlock x:Name="Actual" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontWeight="SemiBold" />
                 <TextBlock x:Name="Status" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>

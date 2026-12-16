@@ -55,3 +55,7 @@ Plan reserves 4,096 bytes plus 1.5% and 600 bytes per second for muxing, subtrac
 ## M5
 
 Provisional responsive Fluent layout stacks cards below 860 effective pixels. Presets scale by pixel rate and cap against available source bitrate. Test keyboard navigation, drag and drop, resizing, high contrast and scaling manually before final visual approval.
+
+## M6
+
+Batch runs one asynchronous operation at a time on the captured context. Cancellation interrupts the pause gate. Import skips unreadable items. Each job has an isolated error result. Overall progress weights jobs equally and includes failures. Verify mixed input, folder permissions, disk full, pause, resume and close during cancellation on device.
