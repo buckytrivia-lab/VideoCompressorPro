@@ -65,7 +65,12 @@ internal static class NativeTests
             var existing = await folder.CreateFileAsync("sample compressed.mp4");
             await File.WriteAllTextAsync(existing.Path, "keep");
             var reports = new Reports();
-            var output = await Compression.RunAsync(source, folder, 450, audio, reports, default);
+            var measured = await Compression.RunAsync(source, folder, 450, audio, reports, default);
+            var output = measured.File;
+            Check(measured.Bytes == new FileInfo(output.Path).Length && source.Bytes == new FileInfo(file.Path).Length);
+            Check(source.Fps > 0 && source.Video.Subtype == "H264" && source.Predict(450) != null);
+            using (var thumbnail = await source.ThumbnailAsync())
+                Console.WriteLine($"Thumbnail: {thumbnail?.Type}, bytes={thumbnail?.Size}, estimate={source.Predict(450)?.Bytes}");
             Check(reports.Count > 0 && await File.ReadAllTextAsync(existing.Path) == "keep");
             var decoded = new MediaComposition();
             decoded.Clips.Add(await MediaClip.CreateFromFileAsync(output));

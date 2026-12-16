@@ -1,4 +1,5 @@
 ﻿using System.Xml.Linq;
+using Video_Compressor_Pro.Services;
 
 var root = new DirectoryInfo(AppContext.BaseDirectory);
 while (root != null && !File.Exists(Path.Combine(root.FullName, "Video Compressor Pro.slnx")))
@@ -10,6 +11,46 @@ var manifest = XDocument.Load(Path.Combine(app, "Package.appxmanifest"));
 var project = XDocument.Load(Path.Combine(app, "Video Compressor Pro.csproj"));
 var tests = new (string Name, Action Run)[]
 {
+    ("Video and AAC payload estimates", () =>
+    {
+        var minute = TimeSpan.FromMinutes(1);
+        Require(Estimate.Calculate(minute, 30000000, 2000, false)?.Bytes == 15000000, "silent");
+        Require(Estimate.Calculate(minute, 30000000, 2000, true)?.Bytes == 15960000, "AAC");
+        Require(Estimate.Calculate(TimeSpan.FromTicks(1), 100, 1, false)?.Bytes == 1, "rounding");
+    }),
+    ("Unavailable metadata and invalid duration", () =>
+    {
+        foreach (var time in new TimeSpan?[] { null, TimeSpan.Zero, TimeSpan.FromSeconds(-1) })
+            Require(Estimate.Calculate(time, 100, 500, false) == null, "duration");
+        Require(Estimate.Calculate(TimeSpan.FromSeconds(1), 0, 500, false) is
+            { Savings: null, Excessive: false, LowSourceRate: false, MayGrow: false }, "missing size and rates");
+    }),
+    ("Invalid estimate rates", () =>
+    {
+        foreach (var rate in new[] { 0, -10, double.NaN, double.PositiveInfinity, 0.5, 100001 })
+            Require(Estimate.Calculate(TimeSpan.FromMinutes(1), 100, rate, true) == null, "rate");
+    }),
+    ("Large sizes and overflow", () =>
+    {
+        var large = Estimate.Calculate(TimeSpan.FromHours(10), 900000000000, 100000, false);
+        Require(large is { Bytes: 450000000000, Savings.Percent: 50 }, "large");
+        Require(Estimate.Calculate(TimeSpan.MaxValue, long.MaxValue, 100000, true) == null, "overflow");
+    }),
+    ("Measured savings and increases", () =>
+    {
+        Require(Savings.Compare(800, 600) is { Bytes: 200, Percent: 25 }, "saving");
+        Require(Savings.Compare(800, 1200) is { Bytes: -400, Percent: -50 }, "growth");
+        Require(Savings.Compare(0, 20) == null && Savings.Compare(10, -1) == null, "invalid");
+    }),
+    ("Feasibility warnings", () =>
+    {
+        var time = TimeSpan.FromSeconds(1);
+        Require(Estimate.Calculate(time, 1000, 500, false, 800000, 1920, 1080, 30)
+            is { MayGrow: true, Excessive: true, LowSourceRate: true }, "low density");
+        Require(Estimate.Calculate(time, 2000000, 5000, false, 8000000, 1920, 1080, 30)
+            is { MayGrow: false, Excessive: false, LowSourceRate: false }, "ordinary");
+        Require(Estimate.Calculate(time, 2000000, 500, false, 8000000)?.Excessive == true, "large drop");
+    }),
     ("H264 plan, fractional fps and bitrate bounds", NativeTests.Configuration),
     ("Bounded fallback policy", NativeTests.Fallback),
     ("Native silent software request, decode, collisions and cancel", () => NativeTests.Exercise(false).GetAwaiter().GetResult()),

@@ -6,9 +6,13 @@
         <StackPanel Padding="28" Spacing="14" MaxWidth="760">
             <TextBlock Text="Compress a video" Style="{StaticResource TitleTextBlockStyle}" />
             <Button x:Name="Open" Content="Choose video" Click="Choose" />
+            <Image x:Name="Preview" MaxWidth="240" MaxHeight="135" HorizontalAlignment="Left" Stretch="Uniform"
+                   AutomationProperties.Name="Video preview" />
             <TextBlock x:Name="Details" TextWrapping="Wrap" Text="Choose a local video to start." />
             <NumberBox x:Name="Rate" Header="H.264 video bitrate (kbps)" Value="2000"
                        Minimum="1" Maximum="100000" SmallChange="100" SpinButtonPlacementMode="Compact" />
+            <TextBlock x:Name="Prediction" TextWrapping="Wrap" />
+            <TextBlock x:Name="Warnings" TextWrapping="Wrap" FontWeight="SemiBold" />
             <CheckBox x:Name="Hardware" Content="Prefer hardware acceleration" IsChecked="True" />
             <TextBlock Text="MP4 with AAC when audio is present. Choose a destination folder when you compress." TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="12">
@@ -17,6 +21,7 @@
                 <Button x:Name="Stop" Content="Cancel" Click="Cancel" IsEnabled="False" />
             </StackPanel>
             <ProgressBar x:Name="Bar" Maximum="100" AutomationProperties.Name="Compression progress" />
+            <TextBlock x:Name="Actual" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
             <TextBlock x:Name="Status" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
         </StackPanel>
     </ScrollViewer>

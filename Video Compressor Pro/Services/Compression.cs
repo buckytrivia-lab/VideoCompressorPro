@@ -1,26 +1,44 @@
 ﻿using Windows.Media.MediaProperties;
 using Windows.Media.Transcoding;
 using Windows.Storage;
+using Windows.Storage.FileProperties;
 
 namespace Video_Compressor_Pro.Services;
 
-internal sealed record Source(StorageFile File, TimeSpan Duration, VideoEncodingProperties Video, bool HasAudio)
+internal sealed record Source(StorageFile File, TimeSpan Duration, VideoEncodingProperties Video,
+    AudioEncodingProperties? Audio, long Bytes, VideoOrientation Orientation)
 {
+    public bool HasAudio => Audio != null;
+    public double Fps => Video.FrameRate is { Denominator: > 0 } rate ? (double)rate.Numerator / rate.Denominator : 0;
+
+    public Estimate? Predict(double kbps) => Estimate.Calculate(Duration, Bytes, kbps, HasAudio,
+        Video.Bitrate, Video.Width, Video.Height, Fps);
+
+    public async Task<StorageItemThumbnail?> ThumbnailAsync() =>
+        await File.GetThumbnailAsync(ThumbnailMode.VideosView, 240, ThumbnailOptions.ResizeThumbnail);
+
     public static async Task<Source> ReadAsync(StorageFile file, CancellationToken token)
     {
         var profile = await MediaEncodingProfile.CreateFromFileAsync(file).AsTask(token);
         var properties = await file.Properties.GetVideoPropertiesAsync().AsTask(token);
         if (profile.Video is not { Width: > 0, Height: > 0 } video || properties.Duration <= TimeSpan.Zero)
             throw new InvalidDataException("No readable video stream.");
-        return new(file, properties.Duration, video, profile.Audio != null);
+        var size = (await file.GetBasicPropertiesAsync().AsTask(token)).Size;
+        return new(file, properties.Duration, video, profile.Audio, checked((long)size), properties.Orientation);
     }
 }
 
+internal sealed record Output(StorageFile File, long Bytes);
+
 internal static class Compression
 {
+    public const uint AudioBits = 128000;
+    public static bool ValidRate(double kbps) =>
+        double.IsFinite(kbps) && kbps is >= 1 and <= 100000 && kbps == Math.Truncate(kbps);
+
     public static MediaEncodingProfile Profile(VideoEncodingProperties input, bool audio, double kbps)
     {
-        if (!double.IsFinite(kbps) || kbps is < 1 or > 100000 || kbps != Math.Truncate(kbps))
+        if (!ValidRate(kbps))
             throw new ArgumentOutOfRangeException(nameof(kbps));
         var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD720p);
         var video = profile.Video;
@@ -37,14 +55,14 @@ internal static class Compression
             video.PixelAspectRatio.Denominator = aspect.Denominator;
         }
         profile.Video = video;
-        profile.Audio = audio ? AudioEncodingProperties.CreateAac(48000, 2, 128000) : null;
+        profile.Audio = audio ? AudioEncodingProperties.CreateAac(48000, 2, AudioBits) : null;
         return profile;
     }
 
     public static bool Retry(bool hardware, TranscodeFailureReason reason) =>
         hardware && reason is TranscodeFailureReason.InvalidProfile or TranscodeFailureReason.CodecNotFound or TranscodeFailureReason.Unknown;
 
-    public static async Task<StorageFile> RunAsync(Source source, StorageFolder folder, double kbps,
+    public static async Task<Output> RunAsync(Source source, StorageFolder folder, double kbps,
         bool hardware, IProgress<double> progress, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -72,7 +90,8 @@ internal static class Compression
                 token.ThrowIfCancellationRequested();
                 var result = await MediaEncodingProfile.CreateFromFileAsync(partial).AsTask(token);
                 var duration = (await partial.Properties.GetVideoPropertiesAsync().AsTask(token)).Duration;
-                if (result.Container?.Subtype != profile.Container.Subtype ||
+                var bytes = checked((long)(await partial.GetBasicPropertiesAsync().AsTask(token)).Size);
+                if (bytes <= 0 || result.Container?.Subtype != profile.Container.Subtype ||
                     result.Video?.Subtype != profile.Video.Subtype || result.Audio?.Subtype != profile.Audio?.Subtype ||
                     result.Video.Width != source.Video.Width || result.Video.Height != source.Video.Height ||
                     duration <= TimeSpan.Zero || Math.Abs((duration - source.Duration).TotalSeconds) > 0.5)
@@ -83,7 +102,7 @@ internal static class Compression
                 await partial.RenameAsync(Path.GetFileNameWithoutExtension(source.File.Name) + " compressed.mp4",
                     NameCollisionOption.GenerateUniqueName);
                 published = true;
-                return partial;
+                return new(partial, bytes);
             }
             finally
             {

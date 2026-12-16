@@ -24,6 +24,14 @@ Source.ReadAsync inspects the selected StorageFile. Compression.Profile preserve
 
 A future view model submits a request. Analysis supplies source facts, a planner evaluates constraints and the native service executes the plan. Only validated output becomes a successful result. Keep long work off the UI thread and marshal display changes to the UI. Test pure decisions independently of device integration, then use synthetic clips for Windows-specific checks.
 
+## M3 analysis
+
+Source retains the Windows profile stream properties, stored dimensions, orientation, duration and byte count from import. The view requests one bounded Windows thumbnail and disposes the stream after decoding. An icon or unavailable image leaves the preview empty. Reimport externally changed files to refresh metadata.
+
+Estimate.Calculate uses decimal tick arithmetic and rounds the nominal stream payload up to whole bytes. MP4 overhead and encoder drift are unknown. Missing size suppresses savings. Missing or invalid duration or selected rate suppresses estimation. Savings.Compare retains negative values for growth. The measured size comes from the validated file before the same-folder rename. Estimate changes never rewrite that result.
+
+Warnings are advisory. Flag nonpositive estimated savings, a requested rate below 20% of the source video rate or below 0.035 bits per pixel per frame, and a possible already compressed source below 0.025 bits per pixel per frame. Density requires known dimensions and a plausible reported frame rate (1–240 fps). These initial thresholds cannot determine perceptual quality or detect prior encoding. Validate across real content in M9.
+
 ## Read-only reference findings
 
 NativeVideoConverter separates MediaInfoService, EncodingPlan, OutputFile, WindowsTranscodingService, view models and history. Its native path requests hardware acceleration, forces re-encoding, creates an exclusive partial file and prepares the transcode. Adopt these safety boundaries after validation. Its file-based C# tests include selected sources. Here a solution console project preserves the lightweight command-line approach without importing converter files. No converter runtime, data, signing identity or build output is shared.

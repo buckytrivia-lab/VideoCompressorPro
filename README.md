@@ -2,9 +2,11 @@
 
 A native, offline Windows video compressor intended for Microsoft Store distribution.
 
-**M2** supports one local video at a time. Choose a video, enter whole video kbps (1 to 100,000), choose whether to prefer hardware and select Compress. Pick a writable destination folder. The app creates a unique MP4 with H.264 and stereo AAC when audio is present. Encoding may increase size. Windows codec support varies. Hardware use is unconfirmed.
+**M3** supports one local video at a time. Choose a video, enter whole video kbps (1 to 100,000), choose whether to prefer hardware and select Compress. Pick a writable destination folder. The app creates a unique MP4 with H.264 and stereo AAC when audio is present. Encoding may increase size. Windows codec support varies. Hardware use is unconfirmed.
 
-Planned work includes optional HEVC, quality presets, size and percentage targets, savings estimates and measurements, resolution, frame rate and audio controls, queues, cancellation, pause after a job, comparisons, custom presets, history and System, Light and Dark themes. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
+Import displays stored dimensions, orientation, duration, reported frame rate, video and audio stream information and an optional Windows thumbnail. Changing the bitrate recalculates the estimated payload without decoding the video again. Compare the measured result with the source after encoding. Low-rate and quality warnings are heuristics. Metadata supplied by Windows can be absent or inaccurate, especially with variable frame rates. Missing essential stream information can prevent encoding.
+
+Planned work includes optional HEVC, quality presets, size and percentage targets, resolution, frame rate and audio controls, queues, pause after a job, comparisons, custom presets, history and System, Light and Dark themes. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
 
 ## Development
 
@@ -29,4 +31,4 @@ dotnet Tests/bin/Debug/net10.0-windows10.0.26100.0/VideoCompressorPro.Tests.dll
 dotnet Tests/bin/Release/net10.0-windows10.0.26100.0/VideoCompressorPro.Tests.dll
 ```
 
-The dependency-free console runner returns a nonzero exit code on failure. It checks declared capabilities, packaged images, direct version pins and local project paths. It inspects source XML, so keep build outputs in the repository. It also generates temporary silent and tone clips, requests native encoding, decodes a frame, checks source hashes, collisions, corrupt input and cancellation. Windows media components are required. UI behavior and perceptual sync require manual testing. No test adapter is required.
+The dependency-free console runner returns a nonzero exit code on failure. It checks declared capabilities, packaged images, direct version pins and local project paths. It inspects source XML, so keep build outputs in the repository. It also generates temporary silent and tone clips, requests native encoding, decodes a frame, checks source hashes, collisions, corrupt input and cancellation. Windows media components are required. The suite also checks size arithmetic, signed savings, missing data and heuristic warnings. UI behavior and perceptual sync require manual testing. No test adapter is required.
