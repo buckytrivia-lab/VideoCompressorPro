@@ -1,0 +1,94 @@
+﻿using Windows.Media.MediaProperties;
+using Windows.Media.Transcoding;
+using Windows.Storage;
+
+namespace Video_Compressor_Pro.Services;
+
+internal sealed record Source(StorageFile File, TimeSpan Duration, VideoEncodingProperties Video, bool HasAudio)
+{
+    public static async Task<Source> ReadAsync(StorageFile file, CancellationToken token)
+    {
+        var profile = await MediaEncodingProfile.CreateFromFileAsync(file).AsTask(token);
+        var properties = await file.Properties.GetVideoPropertiesAsync().AsTask(token);
+        if (profile.Video is not { Width: > 0, Height: > 0 } video || properties.Duration <= TimeSpan.Zero)
+            throw new InvalidDataException("No readable video stream.");
+        return new(file, properties.Duration, video, profile.Audio != null);
+    }
+}
+
+internal static class Compression
+{
+    public static MediaEncodingProfile Profile(VideoEncodingProperties input, bool audio, double kbps)
+    {
+        if (!double.IsFinite(kbps) || kbps is < 1 or > 100000 || kbps != Math.Truncate(kbps))
+            throw new ArgumentOutOfRangeException(nameof(kbps));
+        var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD720p);
+        var video = profile.Video;
+        video.Width = input.Width;
+        video.Height = input.Height;
+        video.Bitrate = (uint)kbps * 1000;
+        if (input.FrameRate is not { Numerator: > 0, Denominator: > 0 } rate)
+            throw new NotSupportedException("Frame rate unavailable.");
+        video.FrameRate.Numerator = rate.Numerator;
+        video.FrameRate.Denominator = rate.Denominator;
+        if (input.PixelAspectRatio is { Numerator: > 0, Denominator: > 0 } aspect)
+        {
+            video.PixelAspectRatio.Numerator = aspect.Numerator;
+            video.PixelAspectRatio.Denominator = aspect.Denominator;
+        }
+        profile.Video = video;
+        profile.Audio = audio ? AudioEncodingProperties.CreateAac(48000, 2, 128000) : null;
+        return profile;
+    }
+
+    public static bool Retry(bool hardware, TranscodeFailureReason reason) =>
+        hardware && reason is TranscodeFailureReason.InvalidProfile or TranscodeFailureReason.CodecNotFound or TranscodeFailureReason.Unknown;
+
+    public static async Task<StorageFile> RunAsync(Source source, StorageFolder folder, double kbps,
+        bool hardware, IProgress<double> progress, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var profile = Profile(source.Video, source.HasAudio, kbps);
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            var partial = await folder.CreateFileAsync($".vcp-{Guid.NewGuid():N}.mp4", CreationCollisionOption.FailIfExists);
+            bool published = false;
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                var encoder = new MediaTranscoder { AlwaysReencode = true, HardwareAccelerationEnabled = hardware };
+                var prepared = await encoder.PrepareFileTranscodeAsync(source.File, partial, profile).AsTask(token);
+                if (!prepared.CanTranscode)
+                {
+                    if (Retry(hardware, prepared.FailureReason))
+                    {
+                        hardware = false;
+                        continue;
+                    }
+                    throw new NotSupportedException("Windows rejected this input or encoding profile.");
+                }
+                await prepared.TranscodeAsync().AsTask(token, progress);
+                token.ThrowIfCancellationRequested();
+                var result = await MediaEncodingProfile.CreateFromFileAsync(partial).AsTask(token);
+                var duration = (await partial.Properties.GetVideoPropertiesAsync().AsTask(token)).Duration;
+                if (result.Container?.Subtype != profile.Container.Subtype ||
+                    result.Video?.Subtype != profile.Video.Subtype || result.Audio?.Subtype != profile.Audio?.Subtype ||
+                    result.Video.Width != source.Video.Width || result.Video.Height != source.Video.Height ||
+                    duration <= TimeSpan.Zero || Math.Abs((duration - source.Duration).TotalSeconds) > 0.5)
+                    throw new InvalidDataException("Output validation failed.");
+
+                // Rename is the commit point. Cancellation cannot interrupt publication.
+                token.ThrowIfCancellationRequested();
+                await partial.RenameAsync(Path.GetFileNameWithoutExtension(source.File.Name) + " compressed.mp4",
+                    NameCollisionOption.GenerateUniqueName);
+                published = true;
+                return partial;
+            }
+            finally
+            {
+                if (!published) await partial.DeleteAsync(StorageDeleteOption.PermanentDelete);
+            }
+        }
+    }
+}

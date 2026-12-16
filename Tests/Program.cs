@@ -1,4 +1,4 @@
-using System.Xml.Linq;
+﻿using System.Xml.Linq;
 
 var root = new DirectoryInfo(AppContext.BaseDirectory);
 while (root != null && !File.Exists(Path.Combine(root.FullName, "Video Compressor Pro.slnx")))
@@ -10,6 +10,10 @@ var manifest = XDocument.Load(Path.Combine(app, "Package.appxmanifest"));
 var project = XDocument.Load(Path.Combine(app, "Video Compressor Pro.csproj"));
 var tests = new (string Name, Action Run)[]
 {
+    ("H264 plan, fractional fps and bitrate bounds", NativeTests.Configuration),
+    ("Bounded fallback policy", NativeTests.Fallback),
+    ("Native silent software request, decode, collisions and cancel", () => NativeTests.Exercise(false).GetAwaiter().GetResult()),
+    ("Native AAC hardware preference, decode, collisions and cancel", () => NativeTests.Exercise(true).GetAwaiter().GetResult()),
     ("Offline package capability allowlist", () =>
     {
         var capabilities = manifest.Descendants().Single(e => e.Name.LocalName == "Capabilities");
@@ -49,7 +53,7 @@ int failed = 0;
 foreach (var test in tests)
 {
     try { test.Run(); Console.WriteLine($"PASS {test.Name}"); }
-    catch (Exception error) { failed++; Console.Error.WriteLine($"FAIL {test.Name} - {error.Message}"); }
+    catch (Exception error) { failed++; Console.Error.WriteLine($"FAIL {test.Name} - {error}"); }
 }
 Console.WriteLine($"Total {tests.Length}, passed {tests.Length - failed}, failed {failed}, skipped 0");
 return failed == 0 ? 0 : 1;

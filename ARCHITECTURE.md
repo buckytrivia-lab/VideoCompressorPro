@@ -2,11 +2,13 @@
 
 ## Current boundaries
 
-The existing Video Compressor Pro.slnx contains the packaged WinUI project in Video Compressor Pro/ and the portable console project in Tests/. App activates MainWindow, which owns the title bar and navigates to MainPage. Keep these files at their original paths and retain Video_Compressor_Pro. The test runner reads solution and project files without loading WinUI. Neither project references the converter.
+The existing Video Compressor Pro.slnx contains the packaged WinUI project in Video Compressor Pro/ and the Windows console project in Tests/. App activates MainWindow, which owns the title bar and navigates to MainPage. Keep these files at their original paths and retain Video_Compressor_Pro. The test runner reads solution and project files without loading WinUI. Neither project references the converter.
 
-Use one application project until actual reuse or test isolation warrants a library. The shell currently has no business state. Add folders and types only when implementing their first consumer. Prefer constructor parameters to a container. Introduce an interface when a real platform boundary needs a substitute for tests.
+Use one application project until actual reuse or test isolation warrants a library. MainPage owns picker and progress UI. The runner links local service sources for native integration tests. Add folders and types only when implementing their first consumer. Prefer constructor parameters to a container. Introduce an interface when a real platform boundary needs a substitute for tests.
 
-## Planned responsibilities
+## M2 execution and planned responsibilities
+
+Source.ReadAsync inspects the selected StorageFile. Compression.Profile preserves stored dimensions, pixel aspect and rational frame rate and requests stereo 128 kbps AAC for audio inputs. Compression.RunAsync forces re-encoding. A rejected hardware-preferred preparation can retry once with acceleration disabled. Execution failures and cancellation never trigger another encode. A GUID-named file is created exclusively, checked for streams, dimensions and duration, then renamed with Windows collision handling. Cancellation ends at publication. Window close requests cancellation and waits for cleanup. Abrupt termination or filesystem errors can leave a .vcp- temporary file.
 
 | Location under the app | Responsibility |
 |---|---|
@@ -28,9 +30,9 @@ NativeVideoConverter separates MediaInfoService, EncodingPlan, OutputFile, Windo
 
 ## Feasibility and validation plan
 
-**Evidence in M1** covers the existing API usage in reference source, independent manifest identity and this solution's build and configuration checks. No media operation was run. All behavior below is a proposal requiring experiments.
+**Evidence in M1** covers the existing API usage in reference source, independent manifest identity and this solution's build and configuration checks. M2 tests exercise actual MP4 encoding and frame decoding. Perceptual quality, audio sync and hardware selection remain unverified.
 
-Start M2 with MediaTranscoder and MediaEncodingProfile for MP4/H.264. Check preparation results, validate actual decodability, duration and sync, and measure output. A hardware preference alone cannot establish which encoder ran. Compare hardware-preferred and software-requested runs on the GTX 1650 machine and other devices. Record driver, timing, bitrate and quality differences. Only consider direct Media Foundation work for a demonstrated API gap.
+M2 uses MediaTranscoder and MediaEncodingProfile for MP4/H.264. Check preparation results, validate actual decodability, duration and sync, and measure output. A hardware preference alone cannot establish which encoder ran. Compare hardware-preferred and software-requested runs on the GTX 1650 machine and other devices. Record driver, timing, bitrate and quality differences. Only consider direct Media Foundation work for a demonstrated API gap.
 
 For a future target of B bytes and duration D seconds, estimate video bits per second as 8 × (B − reserved container bytes) / D − total retained audio bits per second. Reject invalid durations, overflow and budgets below tested limits. Define decimal MB and GB and distinguish percentage saved from percentage retained in the UI. Account for silent input, audio rounding and multiple tracks. Measure MP4 overhead by clip duration and sample count. Short clips can spend a disproportionate share on headers.
 

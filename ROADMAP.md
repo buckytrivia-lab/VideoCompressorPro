@@ -4,8 +4,8 @@ Every milestone requires manual review and explicit approval before progression.
 
 | Milestone and objective | Depends on | Acceptance criteria | Main risk | Status |
 |---|---|---|---|---|
-| M1 — Project foundation | Existing WinUI solution | Preserve identity and files, verify origin and baseline branch, create feature branch, document design, pin dependencies, pass x64 builds, tests and startup review | Git permissions and deployment | In progress, pending Git setup, manual testing and final approval |
-| M2 — Native compression engine | M1 | Transcode a synthetic clip to playable H.264 MP4, verify audio sync, progress, cancellation, safe output and software fallback behavior | Driver and profile support | Pending |
+| M1 — Project foundation | Existing WinUI solution | Preserve identity and files, verify origin and baseline branch, create feature branch, document design, pin dependencies, pass x64 builds, tests and startup review | Git permissions and deployment | Complete (M1 main baseline confirmed) |
+| M2 — Native compression engine | M1 | Transcode a synthetic clip to playable H.264 MP4, verify audio sync, progress, cancellation, safe output and software fallback behavior | Driver and profile support | Implemented, manual UI and A/V sync checks outstanding |
 | M3 — Media analysis and compression estimation | M2 | Read duration, dimensions and stream properties, handle missing metadata and compare estimated savings with measured output | Variable rates and inaccurate metadata | Pending |
 | M4 — Target file size compression | M3 | Validate MB, GB and percentage targets, reject impossible budgets and report measured deviation and actual savings against agreed thresholds | Overhead and bitrate drift | Pending |
 | M5 — Compression presets and professional UI | M4 | Apply quality presets, preview estimates and compare before and after using accessible keyboard navigation | Misleading quality expectations | Pending |

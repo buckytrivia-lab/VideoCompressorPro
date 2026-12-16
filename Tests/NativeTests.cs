@@ -1,0 +1,106 @@
+﻿using System.Security.Cryptography;
+using Video_Compressor_Pro.Services;
+using Windows.Media.Editing;
+using Windows.Media.MediaProperties;
+using Windows.Media.Transcoding;
+using Windows.Storage;
+
+internal static class NativeTests
+{
+    public static void Configuration()
+    {
+        var input = VideoEncodingProperties.CreateH264();
+        input.Width = 1920;
+        input.Height = 1080;
+        input.FrameRate.Numerator = 30000;
+        input.FrameRate.Denominator = 1001;
+        var p = Compression.Profile(input, true, 1800);
+        Check(p.Video is { Width: 1920, Height: 1080, Bitrate: 1800000 } &&
+            p.Video.FrameRate.Numerator == 30000 && p.Video.FrameRate.Denominator == 1001 &&
+            p.Audio.Bitrate == 128000 && Compression.Profile(input, false, 500).Audio == null);
+        foreach (var bad in new[] { double.NaN, double.PositiveInfinity, -1, 0, 1.5, 100001 })
+        {
+            try { Compression.Profile(input, true, bad); }
+            catch (ArgumentOutOfRangeException) { continue; }
+            throw new Exception("Accepted invalid bitrate");
+        }
+    }
+
+    public static void Fallback() => Check(Compression.Retry(true, TranscodeFailureReason.InvalidProfile) &&
+        !Compression.Retry(false, TranscodeFailureReason.InvalidProfile) &&
+        Compression.Retry(true, TranscodeFailureReason.Unknown) && !Compression.Retry(false, TranscodeFailureReason.Unknown));
+
+    public static async Task Exercise(bool audio)
+    {
+        var dir = Directory.CreateTempSubdirectory("vcp-test-");
+        try
+        {
+            var folder = await StorageFolder.GetFolderFromPathAsync(dir.FullName);
+            var file = await folder.CreateFileAsync("sample.mp4");
+            var movie = new MediaComposition();
+            for (int i = 0; i < 60; i++)
+                movie.Clips.Add(MediaClip.CreateFromColor(Windows.UI.Color.FromArgb(255, (byte)(i * 31), 80, 160),
+                    TimeSpan.FromMilliseconds(100)));
+            var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD720p);
+            if (audio)
+            {
+                var wave = await folder.CreateFileAsync("tone.wav");
+                using (var writer = new BinaryWriter(File.OpenWrite(wave.Path)))
+                {
+                    const int size = 48000 * 6 * 2;
+                    writer.Write("RIFF"u8); writer.Write(36 + size); writer.Write("WAVEfmt "u8);
+                    writer.Write(16); writer.Write((short)1); writer.Write((short)1);
+                    writer.Write(48000); writer.Write(96000); writer.Write((short)2); writer.Write((short)16);
+                    writer.Write("data"u8); writer.Write(size);
+                    for (int i = 0; i < size / 2; i++)
+                        writer.Write((short)(4000 * Math.Sin(2 * Math.PI * 440 * i / 48000)));
+                }
+                movie.BackgroundAudioTracks.Add(await BackgroundAudioTrack.CreateFromFileAsync(wave));
+            }
+            else profile.Audio = null;
+            Check(await movie.RenderToFileAsync(file, MediaTrimmingPreference.Precise, profile) == TranscodeFailureReason.None);
+            var hash = SHA256.HashData(File.ReadAllBytes(file.Path));
+            var source = await Source.ReadAsync(file, default);
+            Check(source.HasAudio == audio);
+            var existing = await folder.CreateFileAsync("sample compressed.mp4");
+            await File.WriteAllTextAsync(existing.Path, "keep");
+            var reports = new Reports();
+            var output = await Compression.RunAsync(source, folder, 450, audio, reports, default);
+            Check(reports.Count > 0 && await File.ReadAllTextAsync(existing.Path) == "keep");
+            var decoded = new MediaComposition();
+            decoded.Clips.Add(await MediaClip.CreateFromFileAsync(output));
+            using var frame = await decoded.GetThumbnailAsync(TimeSpan.FromSeconds(3), 160, 90, VideoFramePrecision.NearestFrame);
+            Check(frame.Size > 0);
+            Console.WriteLine($"audio={audio}, input={new FileInfo(file.Path).Length}, output={new FileInfo(output.Path).Length}, duration={decoded.Duration}, reports={reports.Count}");
+            using var stop = new CancellationTokenSource();
+            try
+            {
+                await Compression.RunAsync(source, folder, 500, false, new Reports(stop), stop.Token);
+                throw new Exception("Cancellation ignored");
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+            Check(dir.GetFiles("*.mp4").Length == 3 && hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(file.Path))));
+            var corrupt = await folder.CreateFileAsync("bad.mp4");
+            await File.WriteAllTextAsync(corrupt.Path, "invalid");
+            try { await Source.ReadAsync(corrupt, default); }
+            catch (Exception e) when (e is not OperationCanceledException) { return; }
+            throw new Exception("Corrupt input accepted");
+        }
+        finally { dir.Delete(true); }
+    }
+
+    private sealed class Reports(CancellationTokenSource? stop = null) : IProgress<double>
+    {
+        public int Count;
+        public void Report(double value)
+        {
+            Interlocked.Increment(ref Count);
+            stop?.Cancel();
+        }
+    }
+
+    private static void Check(bool ok, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+    {
+        if (!ok) throw new Exception($"Native check at line {line}");
+    }
+}

@@ -2,9 +2,9 @@
 
 A native, offline Windows video compressor intended for Microsoft Store distribution.
 
-**M1 is in progress.** The existing WinUI window, title bar and empty main page are the current application. The solution also contains a configuration test runner. There is no media import, encoding, progress UI or Store release yet. Manual startup, Git setup and milestone approval remain outstanding.
+**M2** supports one local video at a time. Choose a video, enter whole video kbps (1 to 100,000), choose whether to prefer hardware and select Compress. Pick a writable destination folder. The app creates a unique MP4 with H.264 and stereo AAC when audio is present. Encoding may increase size. Windows codec support varies. Hardware use is unconfirmed.
 
-Planned work includes H.264 and optional HEVC, hardware preference and software fallback, quality presets, size and percentage targets, savings estimates and measurements, resolution, frame rate and audio controls, queues, cancellation, pause after a job, comparisons, custom presets, history and System, Light and Dark themes. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
+Planned work includes optional HEVC, quality presets, size and percentage targets, savings estimates and measurements, resolution, frame rate and audio controls, queues, cancellation, pause after a job, comparisons, custom presets, history and System, Light and Dark themes. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
 
 ## Development
 
@@ -18,15 +18,15 @@ dotnet build 'Video Compressor Pro.slnx' -c Debug -p:Platform=x64 --no-restore
 dotnet build 'Video Compressor Pro.slnx' -c Release -p:Platform=x64 --no-restore
 ```
 
-Open the solution in Visual Studio, select Video Compressor Pro as the startup project, choose Debug x64 and the Package launch profile, then press F5. Enable Developer Mode if deployment requests it. Confirm the title, resize the empty window and close it. Repeat with Release x64 without debugging. A successful compile alone does not verify deployment.
+Open the solution in Visual Studio, select Video Compressor Pro as the startup project, choose Debug x64 and the Package launch profile, then press F5. Enable Developer Mode if deployment requests it. Confirm the title, test import, resize, compress and cancel and close it. Repeat with Release x64 without debugging. A successful compile alone does not verify deployment.
 
 ## Automated checks
 
 After building, run both commands from the repository root.
 
 ```powershell
-dotnet Tests/bin/Debug/net10.0/VideoCompressorPro.Tests.dll
-dotnet Tests/bin/Release/net10.0/VideoCompressorPro.Tests.dll
+dotnet Tests/bin/Debug/net10.0-windows10.0.26100.0/VideoCompressorPro.Tests.dll
+dotnet Tests/bin/Release/net10.0-windows10.0.26100.0/VideoCompressorPro.Tests.dll
 ```
 
-The dependency-free console runner returns a nonzero exit code on failure. It checks declared capabilities, packaged images, direct version pins and local project paths. It inspects source XML, so keep build outputs in the repository. It does not exercise the UI, prove network isolation or test codecs. No test adapter is required.
+The dependency-free console runner returns a nonzero exit code on failure. It checks declared capabilities, packaged images, direct version pins and local project paths. It inspects source XML, so keep build outputs in the repository. It also generates temporary silent and tone clips, requests native encoding, decodes a frame, checks source hashes, collisions, corrupt input and cancellation. Windows media components are required. UI behavior and perceptual sync require manual testing. No test adapter is required.
