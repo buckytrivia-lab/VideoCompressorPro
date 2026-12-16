@@ -2,11 +2,11 @@
 
 A native, offline Windows video compressor intended for Microsoft Store distribution.
 
-Select one or more local videos. Choose a video, enter whole video kbps (1 to 100,000), choose whether to prefer hardware and select Compress. Pick a writable destination folder. The app creates a unique MP4 with H.264 and stereo AAC when audio is present. Encoding may increase size. Windows codec support varies. Hardware use is unconfirmed.
+Select one or more local videos. Choose a video, enter whole video kbps (1 to 100,000), choose whether to prefer hardware and select Compress. Pick a writable destination folder. The app defaults to a unique H.264 MP4 with stereo AAC when audio is present. Encoding may increase size. Windows codec support varies. Hardware use is unconfirmed.
 
 Import displays stored dimensions, orientation, duration, reported frame rate, video and audio stream information and an optional Windows thumbnail. Changing the bitrate recalculates the estimated payload without decoding the video again. Compare the measured result with the source after encoding. Low-rate and quality warnings are heuristics. Metadata supplied by Windows can be absent or inaccurate, especially with variable frame rates. Missing essential stream information can prevent encoding.
 
-Planned work includes optional HEVC, quality presets, size and percentage targets, resolution, frame rate and audio controls, comparisons, custom presets, history and System, Light and Dark themes. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
+Planned work includes comparisons, custom presets, history and System, Light and Dark themes. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
 
 ## Development
 
@@ -44,3 +44,7 @@ Choose Smaller file, Balanced (default), Higher quality or custom bitrate, size 
 ## M6
 
 Choose or drop multiple videos to replace the current selection. Preview and estimate refer to the first readable clip. Settings apply to each file independently. Pause after current waits between files. Cancel stops remaining work and keeps completed outputs. Reselect failed files to retry.
+
+## M7
+
+Expand Video and audio for a short-edge limit, fps cap, AAC bitrate or audio removal. HEVC preference requires reported encoder and decoder availability. Rejected setup or failed output validation falls back to H.264 and identifies the codec in results. Check playback, aspect and audio sync on each device.

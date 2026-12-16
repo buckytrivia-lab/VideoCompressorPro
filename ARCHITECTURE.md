@@ -59,3 +59,7 @@ Provisional responsive Fluent layout stacks cards below 860 effective pixels. Pr
 ## M6
 
 Batch runs one asynchronous operation at a time on the captured context. Cancellation interrupts the pause gate. Import skips unreadable items. Each job has an isolated error result. Overall progress weights jobs equally and includes failures. Verify mixed input, folder permissions, disk full, pause, resume and close during cancellation on device.
+
+## M7
+
+Limits preserve smaller inputs, round scaled dimensions to even values and keep fractional rates below the cap. The same audio budget drives profile, estimate and target allocation. A 720p HEVC trial reported 1280×736 on this machine. Reject mismatched dimensions even when an encoder is advertised. No codec is redistributed. Runtime errors remain isolated job failures. Review distribution terms before release.

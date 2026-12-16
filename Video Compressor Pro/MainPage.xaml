@@ -53,7 +53,22 @@
                                        Minimum="0" SmallChange="100" SpinButtonPlacementMode="Compact" />
                             <CheckBox x:Name="Retry" Visibility="Collapsed" Content="Retry once above 2% overshoot" />
                             <CheckBox x:Name="Hardware" Content="Prefer hardware acceleration" IsChecked="True" />
-                            <TextBlock Text="MP4 · H.264 · AAC when available" TextWrapping="Wrap" />
+                            <Expander x:Name="Advanced" Header="Video and audio" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                <StackPanel Spacing="8">
+                                    <ComboBox x:Name="Resolution" Header="Short edge limit" SelectedIndex="0">
+                                        <x:String>Original</x:String><x:String>480 px</x:String><x:String>720 px</x:String>
+                                        <x:String>1080 px</x:String><x:String>2160 px</x:String>
+                                    </ComboBox>
+                                    <ComboBox x:Name="Frames" Header="Frame rate limit" SelectedIndex="0">
+                                        <x:String>Original</x:String><x:String>24 fps</x:String><x:String>30 fps</x:String><x:String>60 fps</x:String>
+                                    </ComboBox>
+                                    <ComboBox x:Name="Sound" Header="AAC audio" SelectedIndex="0">
+                                        <x:String>128 kbps</x:String><x:String>96 kbps</x:String><x:String>192 kbps</x:String><x:String>Remove audio</x:String>
+                                    </ComboBox>
+                                    <CheckBox x:Name="PreferHevc" IsEnabled="False" Content="Prefer HEVC" />
+                                    <TextBlock x:Name="CodecNote" Text="Checking HEVC availability…" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Expander>
                             <TextBlock x:Name="Prediction" TextWrapping="Wrap" />
                             <TextBlock x:Name="Warnings" TextWrapping="Wrap" FontWeight="SemiBold" />
                         </StackPanel>

@@ -11,6 +11,17 @@ var manifest = XDocument.Load(Path.Combine(app, "Package.appxmanifest"));
 var project = XDocument.Load(Path.Combine(app, "Video Compressor Pro.csproj"));
 var tests = new (string Name, Action Run)[]
 {
+    ("Advanced options, portrait fit, no upscale and AAC allocation", () =>
+    {
+        var opt = new EncodingOptions(720, 30, 96000);
+        Require(opt.Fit(1080, 1920) == (720u, 1280u) && opt.Fit(640, 360) == (640u, 360u), "fit");
+        Require(opt.Limit(60) == 30 && opt.Limit(23.976) == 23.976, "frame cap");
+        var t = TimeSpan.FromSeconds(10);
+        Require(Plan.Create(Mode.MB, 1, 5000000, t, true, false, 0)!.Rate ==
+            Plan.Create(Mode.MB, 1, 5000000, t, true, false, 96000)!.Rate + 96, "audio budget");
+        Require(Estimate.Calculate(t, 1, 400, true, audioBits: 96000)?.Bytes == 620000, "estimate");
+        Console.WriteLine($"HEVC discovery: {EncodingOptions.SupportsHevc().GetAwaiter().GetResult()}");
+    }),
     ("Sequential jobs, isolated failure and pause boundary", () =>
     {
         var batch = new Batch();

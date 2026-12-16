@@ -2,7 +2,7 @@
 
 internal enum Mode { Bitrate, MB, GB, Reduction, Small, Balanced, Quality }
 
-internal sealed record Plan(double Rate, long Target = 0, long Reserve = 0, bool Retry = false)
+internal sealed record Plan(double Rate, long Target = 0, long Reserve = 0, bool Retry = false, EncodingOptions? Options = null)
 {
     public static Plan? Preset(Mode mode, uint width, uint height, double fps, uint sourceBits)
     {
@@ -15,7 +15,7 @@ internal sealed record Plan(double Rate, long Target = 0, long Reserve = 0, bool
         return new(Math.Clamp(Math.Round(rate), 64, 100000));
     }
 
-    public static Plan? Create(Mode mode, double value, long original, TimeSpan duration, bool audio, bool retry)
+    public static Plan? Create(Mode mode, double value, long original, TimeSpan duration, bool audio, bool retry, uint audioBits = Compression.AudioBits)
     {
         if (!double.IsFinite(value) || value <= 0 || duration <= TimeSpan.Zero) return null;
         if (mode == Mode.Bitrate) return Compression.ValidRate(value) ? new(value) : null;
@@ -31,7 +31,7 @@ internal sealed record Plan(double Rate, long Target = 0, long Reserve = 0, bool
         var reserve = (long)decimal.Ceiling(4096m + target * 0.015m + duration.Ticks * 600m / TimeSpan.TicksPerSecond);
         if (target <= reserve) return null;
         var budget = (target - reserve) * 8m * TimeSpan.TicksPerSecond / duration.Ticks;
-        var rate = decimal.Floor((budget - (audio ? Compression.AudioBits : 0)) / 1000m);
+        var rate = decimal.Floor((budget - (audio ? audioBits : 0)) / 1000m);
         return rate < 64 ? null : new((double)Math.Min(rate, 100000), target, reserve, retry);
     }
 

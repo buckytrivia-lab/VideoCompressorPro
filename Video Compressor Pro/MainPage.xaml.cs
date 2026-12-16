@@ -29,7 +29,22 @@ public sealed partial class MainPage : Page
             Rate.Value = index switch { 0 => 2000, 1 => 25, 2 => 1, _ => 50 };
             UpdateEstimate();
         };
+        foreach (var control in new[] { Resolution, Frames, Sound })
+            control.SelectionChanged += (_, _) => UpdateEstimate();
+        Loaded += Probe;
         Rate.ValueChanged += (_, _) => UpdateEstimate();
+    }
+
+    private bool hevcAvailable;
+
+    private async void Probe(object sender, RoutedEventArgs args)
+    {
+        Loaded -= Probe;
+        hevcAvailable = await EncodingOptions.SupportsHevc();
+        PreferHevc.IsEnabled = hevcAvailable;
+        CodecNote.Text = hevcAvailable
+            ? "MP4 uses H.264 unless HEVC is selected. If HEVC setup or validation fails, H.264 is used."
+            : "HEVC encoder and decoder not confirmed. Using H.264.";
     }
 
     private static string Bitrate(uint bits) => bits > 0 ? $"{bits / 1000d:N1} kbps" : "rate unavailable";
@@ -41,17 +56,32 @@ public sealed partial class MainPage : Page
             $" · {Math.Abs(delta.Bytes):N0} bytes ({Math.Abs(delta.Percent):N1}%) {(delta.Bytes < 0 ? "larger" : "saved")}");
 
     private Plan? SelectedPlan() => source == null ? null : PlanFor(source);
-    private Plan? PlanFor(Source source) => Method.SelectedIndex >= 4
-        ? Plan.Preset((Mode)Method.SelectedIndex, source.Video.Width, source.Video.Height, source.Fps, source.Video.Bitrate)
-        : Plan.Create((Mode)Method.SelectedIndex,
-        Rate.Value, source.Bytes, source.Duration, source.HasAudio, Retry.IsChecked == true);
+    private EncodingOptions OptionsFor(Source item) => new(
+        Resolution.SelectedIndex switch { 1 => 480u, 2 => 720u, 3 => 1080u, 4 => 2160u, _ => 0u },
+        Frames.SelectedIndex switch { 1 => 24u, 2 => 30u, 3 => 60u, _ => 0u },
+        !item.HasAudio ? 0u : Sound.SelectedIndex switch { 1 => 96000u, 2 => 192000u, 3 => 0u, _ => 128000u },
+        PreferHevc.IsChecked == true && hevcAvailable);
+
+    private Plan? PlanFor(Source item)
+    {
+        var options = OptionsFor(item);
+        var (width, height) = options.Fit(item.Video.Width, item.Video.Height);
+        var mode = (Mode)Method.SelectedIndex;
+        var plan = Method.SelectedIndex >= 4
+            ? Plan.Preset(mode, width, height, options.Limit(item.Fps), item.Video.Bitrate)
+            : Plan.Create(mode, Rate.Value, item.Bytes, item.Duration, item.HasAudio, Retry.IsChecked == true, options.Audio);
+        return plan == null ? null : plan with { Options = options };
+    }
 
     private void UpdateEstimate()
     {
         Warnings.Text = Prediction.Text = "";
         if (source == null) return;
         var plan = SelectedPlan();
-        var estimate = plan == null ? null : source.Predict(plan.Rate);
+        var options = OptionsFor(source);
+        var (width, height) = options.Fit(source.Video.Width, source.Video.Height);
+        var estimate = plan == null ? null : Estimate.Calculate(source.Duration, source.Bytes, plan.Rate,
+            source.HasAudio, source.Video.Bitrate, width, height, options.Limit(source.Fps), options.Audio);
         Start.IsEnabled = Open.IsEnabled && (plan != null || inputs.Any(item => PlanFor(item) != null));
         if (estimate == null || plan == null)
         {
@@ -61,7 +91,7 @@ public sealed partial class MainPage : Page
         var expected = estimate.Bytes + plan.Reserve;
         Prediction.Text = (plan.Target > 0 ? $"Approximate target {Size(plan.Target)} · {plan.Rate:N0} kbps video\n" : $"{plan.Rate:N0} kbps video\n") +
             $"Original {Size(source.Bytes)} → Estimated output · " + Summary(expected, Savings.Compare(source.Bytes, expected)) +
-            "\nBased on requested rates. Encoder variation and MP4 overhead can change the result.";
+            $"\n{width} × {height} · {options.Limit(source.Fps):0.##} fps · {options.Audio / 1000} kbps audio\nBased on requested rates. Encoder variation and MP4 overhead can change the result.";
         var messages = new List<string>();
         if (source.Bytes > 0 && expected >= source.Bytes) messages.Add("The output may be as large as the source or larger.");
         if (estimate.Excessive) messages.Add("This bitrate may cause visible quality loss.");
@@ -113,7 +143,7 @@ public sealed partial class MainPage : Page
 
     private void LockInputs()
     {
-        Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Start.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = false;
+        Advanced.IsEnabled = Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Start.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = false;
         Bar.Value = Overall.Value = 0;
         Status.Text = "";
     }
@@ -123,7 +153,7 @@ public sealed partial class MainPage : Page
         active?.Dispose();
         active = null;
         Stop.IsEnabled = false;
-        Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = true;
+        Advanced.IsEnabled = Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = true;
         Start.IsEnabled = inputs.Any(item => PlanFor(item) != null);
         if (closing) window.Close();
     }
@@ -239,7 +269,8 @@ public sealed partial class MainPage : Page
                     Summary(output.Bytes, Savings.Compare(item.Bytes, output.Bytes));
                 if (plan.Target > 0)
                     Actual.Text += $"\nTarget deviation {plan.Deviation(output.Bytes):+0.00;-0.00;0}%";
-                Results.Items.Add($"{output.File.Name} · {Summary(output.Bytes, Savings.Compare(item.Bytes, output.Bytes))}");
+                var codec = output.Used.Options?.Hevc == true ? "HEVC" : plan.Options?.Hevc == true ? "H.264 fallback" : "H.264";
+                Results.Items.Add($"{output.File.Name} · {codec} · {Summary(output.Bytes, Savings.Compare(item.Bytes, output.Bytes))}");
             }, (i, error) =>
             {
                 current = -1;

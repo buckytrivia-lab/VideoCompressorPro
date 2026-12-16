@@ -11,12 +11,12 @@ internal sealed record Estimate(long Bytes, Savings? Savings, bool Excessive, bo
     public bool MayGrow => Savings?.Bytes <= 0;
 
     public static Estimate? Calculate(TimeSpan? duration, long original, double videoKbps, bool hasAudio,
-        uint sourceBits = 0, uint width = 0, uint height = 0, double fps = 0)
+        uint sourceBits = 0, uint width = 0, uint height = 0, double fps = 0, uint audioBits = Compression.AudioBits)
     {
         if (!duration.HasValue || duration.Value <= TimeSpan.Zero || !Compression.ValidRate(videoKbps))
             return null;
         // Nominal stream payload only. Keep decimal precision through the final byte.
-        var bits = (decimal)videoKbps * 1000 + (hasAudio ? Compression.AudioBits : 0);
+        var bits = (decimal)videoKbps * 1000 + (hasAudio ? audioBits : 0);
         var bytes = decimal.Ceiling(duration.Value.Ticks * bits / (8m * TimeSpan.TicksPerSecond));
         if (bytes > long.MaxValue) return null;
 

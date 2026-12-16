@@ -36,26 +36,28 @@ internal static class Compression
     public static bool ValidRate(double kbps) =>
         double.IsFinite(kbps) && kbps is >= 1 and <= 100000 && kbps == Math.Truncate(kbps);
 
-    public static MediaEncodingProfile Profile(VideoEncodingProperties input, bool audio, double kbps)
+    public static MediaEncodingProfile Profile(VideoEncodingProperties input, bool audio, double kbps, EncodingOptions? settings = null)
     {
         if (!ValidRate(kbps))
             throw new ArgumentOutOfRangeException(nameof(kbps));
-        var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD720p);
+        var options = settings ?? new EncodingOptions();
+        var profile = options.Hevc ? MediaEncodingProfile.CreateHevc(VideoEncodingQuality.HD720p)
+            : MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD720p);
         var video = profile.Video;
-        video.Width = input.Width;
-        video.Height = input.Height;
+        (video.Width, video.Height) = options.Fit(input.Width, input.Height);
         video.Bitrate = (uint)kbps * 1000;
         if (input.FrameRate is not { Numerator: > 0, Denominator: > 0 } rate)
             throw new NotSupportedException("Frame rate unavailable.");
-        video.FrameRate.Numerator = rate.Numerator;
-        video.FrameRate.Denominator = rate.Denominator;
+        var limit = options.Fps > 0 && (double)rate.Numerator / rate.Denominator > options.Fps;
+        video.FrameRate.Numerator = limit ? options.Fps : rate.Numerator;
+        video.FrameRate.Denominator = limit ? 1u : rate.Denominator;
         if (input.PixelAspectRatio is { Numerator: > 0, Denominator: > 0 } aspect)
         {
             video.PixelAspectRatio.Numerator = aspect.Numerator;
             video.PixelAspectRatio.Denominator = aspect.Denominator;
         }
         profile.Video = video;
-        profile.Audio = audio ? AudioEncodingProperties.CreateAac(48000, 2, AudioBits) : null;
+        profile.Audio = audio && options.Audio > 0 ? AudioEncodingProperties.CreateAac(48000, 2, options.Audio) : null;
         return profile;
     }
 
@@ -75,7 +77,13 @@ internal static class Compression
             while (true)
             {
                 token.ThrowIfCancellationRequested();
-                var profile = Profile(source.Video, source.HasAudio, plan.Rate);
+                MediaEncodingProfile profile;
+                try { profile = Profile(source.Video, source.HasAudio, plan.Rate, plan.Options); }
+                catch (Exception) when (plan.Options?.Hevc == true)
+                {
+                    plan = plan with { Options = plan.Options with { Hevc = false } };
+                    continue;
+                }
                 var partial = await folder.CreateFileAsync($".vcp-{Guid.NewGuid():N}.mp4", CreationCollisionOption.FailIfExists);
                 bool keep = false;
                 try
@@ -85,6 +93,11 @@ internal static class Compression
                     var prepared = await encoder.PrepareFileTranscodeAsync(source.File, partial, profile).AsTask(token);
                     if (!prepared.CanTranscode)
                     {
+                        if (plan.Options?.Hevc == true)
+                        {
+                            plan = plan with { Options = plan.Options with { Hevc = false } };
+                            continue;
+                        }
                         if (Retry(hardware, prepared.FailureReason))
                         {
                             hardware = false;
@@ -99,12 +112,20 @@ internal static class Compression
                     var bytes = checked((long)(await partial.GetBasicPropertiesAsync().AsTask(token)).Size);
                     if (bytes <= 0 || result.Container?.Subtype != profile.Container.Subtype ||
                         result.Video?.Subtype != profile.Video.Subtype || result.Audio?.Subtype != profile.Audio?.Subtype ||
-                        result.Video.Width != source.Video.Width || result.Video.Height != source.Video.Height ||
+                        result.Video.Width != profile.Video.Width || result.Video.Height != profile.Video.Height ||
                         duration <= TimeSpan.Zero || Math.Abs((duration - source.Duration).TotalSeconds) > 0.5)
+                    {
+                        if (plan.Options?.Hevc == true)
+                        {
+                            plan = plan with { Options = plan.Options with { Hevc = false } };
+                            continue;
+                        }
                         throw new InvalidDataException("Output validation failed.");
+                    }
 
                     if (plan.Adjust(bytes) is { } next)
                     {
+                        initial = plan;
                         retained = partial;
                         keep = true;
                         firstBytes = bytes;

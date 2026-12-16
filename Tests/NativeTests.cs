@@ -87,6 +87,23 @@ internal static class NativeTests
                 Console.WriteLine($"Software request {software.Used.Rate} kbps, {software.Bytes} bytes, deviation {target.Deviation(software.Bytes):F2}%");
                 Check(software.Bytes > 0);
             }
+            if (audio)
+            {
+                if (await EncodingOptions.SupportsHevc())
+                {
+                    var preferred = new Plan(450, Options: new EncodingOptions(Hevc: true));
+                    var hevc = await Compression.RunAsync(source, folder, preferred, true, reports, default);
+                    var read = await Source.ReadAsync(hevc.File, default);
+                    Console.WriteLine($"HEVC preference produced {read.Video.Subtype}");
+                    Check(read.Video.Subtype == (hevc.Used.Options!.Hevc ? "HEVC" : "H264"));
+                    await hevc.File.DeleteAsync(StorageDeleteOption.PermanentDelete);
+                }
+                var advanced = new Plan(350, Options: new EncodingOptions(480, 24, 0));
+                var scaled = await Compression.RunAsync(source, folder, advanced, false, reports, default);
+                var info = await Source.ReadAsync(scaled.File, default);
+                Console.WriteLine($"Scaled {info.Video.Width}x{info.Video.Height} {info.Fps} fps, audio={info.HasAudio}");
+                Check(info.Video.Height == 480 && !info.HasAudio && info.Fps is > 0 and <= 24.1);
+            }
             using var stop = new CancellationTokenSource();
             try
             {
@@ -94,7 +111,7 @@ internal static class NativeTests
                 throw new Exception("Cancellation ignored");
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
-            Check(dir.GetFiles("*.mp4").Length == (audio ? 5 : 4) && hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(file.Path))));
+            Check(dir.GetFiles("*.mp4").Length == (audio ? 6 : 4) && hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(file.Path))));
             var corrupt = await folder.CreateFileAsync("bad.mp4");
             await File.WriteAllTextAsync(corrupt.Path, "invalid");
             try { await Source.ReadAsync(corrupt, default); }
