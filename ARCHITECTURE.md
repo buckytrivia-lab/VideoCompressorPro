@@ -8,7 +8,7 @@ Use one application project until actual reuse or test isolation warrants a libr
 
 ## M2 execution and planned responsibilities
 
-Source.ReadAsync inspects the selected StorageFile. Compression.Profile preserves stored dimensions, pixel aspect and rational frame rate and requests stereo 128 kbps AAC for audio inputs. Compression.RunAsync forces re-encoding. A rejected hardware-preferred preparation can retry once with acceleration disabled. Execution failures and cancellation never trigger another encode. A GUID-named file is created exclusively, checked for streams, dimensions and duration, then renamed with Windows collision handling. Cancellation ends at publication. Window close requests cancellation and waits for cleanup. Abrupt termination or filesystem errors can leave a .vcp- temporary file.
+Source.ReadAsync inspects the selected StorageFile. Compression.Profile preserves stored dimensions, pixel aspect and rational frame rate and requests stereo 128 kbps AAC for audio inputs. Compression.RunAsync forces re-encoding. A rejected hardware-preferred H.264 preparation can retry once with acceleration disabled. Execution failures and cancellation never trigger another encode. HEVC output validation failure can trigger H.264 fallback. A GUID-named file is created exclusively, checked for streams, dimensions and duration, then renamed with Windows collision handling. Cancellation ends at publication. Window close requests cancellation and waits for cleanup. Abrupt termination or filesystem errors can leave a .vcp- temporary file.
 
 | Location under the app | Responsibility |
 |---|---|
@@ -22,7 +22,7 @@ Source.ReadAsync inspects the selected StorageFile. Compression.Profile preserve
 | Services/Settings/ and Services/History/ | Separate versioned preferences from clearable, minimal local records |
 | Services/Diagnostics/ | Local, redacted failure details without media paths or telemetry |
 
-A future view model submits a request. Analysis supplies source facts, a planner evaluates constraints and the native service executes the plan. Only validated output becomes a successful result. Keep long work off the UI thread and marshal display changes to the UI. Test pure decisions independently of device integration, then use synthetic clips for Windows-specific checks.
+The page currently submits a request. Analysis supplies source facts, a planner evaluates constraints and the native service executes the plan. Only validated output becomes a successful result. Keep long work off the UI thread and marshal display changes to the UI. Test pure decisions independently of device integration, then use synthetic clips for Windows-specific checks.
 
 ## M3 analysis
 
@@ -42,9 +42,9 @@ NativeVideoConverter separates MediaInfoService, EncodingPlan, OutputFile, Windo
 
 M2 uses MediaTranscoder and MediaEncodingProfile for MP4/H.264. Check preparation results, validate actual decodability, duration and sync, and measure output. A hardware preference alone cannot establish which encoder ran. Compare hardware-preferred and software-requested runs on the GTX 1650 machine and other devices. Record driver, timing, bitrate and quality differences. Only consider direct Media Foundation work for a demonstrated API gap.
 
-For a future target of B bytes and duration D seconds, estimate video bits per second as 8 × (B − reserved container bytes) / D − total retained audio bits per second. Reject invalid durations, overflow and budgets below tested limits. Define decimal MB and GB and distinguish percentage saved from percentage retained in the UI. Account for silent input, audio rounding and multiple tracks. Measure MP4 overhead by clip duration and sample count. Short clips can spend a disproportionate share on headers.
+For a target of B bytes and duration D seconds, estimate video bits per second as 8 × (B − reserved container bytes) / D − total retained audio bits per second. Reject invalid durations, overflow and budgets below tested limits. Define decimal MB and GB and distinguish percentage saved from percentage retained in the UI. Account for silent input, audio rounding and multiple tracks. Measure MP4 overhead by clip duration and sample count. Short clips can spend a disproportionate share on headers.
 
-Requested rates may drift with driver, scene complexity and rate control. Measure absolute and relative size error before choosing tolerances. Consider at most one user-visible retry from the original when an overshoot exceeds tolerance and a lower rate remains viable. Respect cancellation and available space. Never promise exact size or lossless output. Already compressed inputs may grow. Warn about aggressive targets, compare quality and report negative savings honestly.
+Requested rates may drift with driver, scene complexity and rate control. Measure absolute and relative size error before choosing tolerances. Allow at most one user-visible retry from the original when an overshoot exceeds tolerance and a lower rate remains viable. Respect cancellation and available space. Never promise exact size or lossless output. Already compressed inputs may grow. Warn about aggressive targets, compare quality and report negative savings honestly.
 
 Treat HEVC decode and encode as separate capabilities. Validate installed components, hardware, playback compatibility and applicable distribution and licensing terms before offering it. Do not bundle codecs or assume entitlement. Keep H.264 available where supported and explain any proposed codec change. No licensing determination has been made.
 
@@ -67,3 +67,23 @@ Limits preserve smaller inputs, round scaled dimensions to even values and keep 
 ## M8
 
 The packaged local folder holds a versioned UTF-8 JSON document using source-generated System.Text.Json metadata. Replace using an exclusive temporary file in the same directory. An unreadable schema disables writes to preserve existing data. No media paths, thumbnails or file names are recorded. Test interactive theme switching, restart, preset application and clear history. Concurrent windows can overwrite each other’s settings.
+
+## M9
+
+The correction scales estimated video-only payload and keeps the 64 kbps floor. Progress updates skip repeated integer percentages. A size check rejects stale input before writing. Same-size edits are not detected.
+
+### Focused Release x64 measurements
+
+Run the README test command. Synthetic six-second 720p color transitions and tone were rendered locally. Results from the final run follow. Times include preparation, validation and any correction. Preference does not establish physical encoder use.
+
+| Input bytes | Target bytes | Hardware preference | Output bytes | Deviation | Elapsed |
+|---:|---:|---|---:|---:|---:|
+| 28,455 silent | 300,000 | off | 268,998 | −10.33% | 719 ms |
+| 175,075 AAC | 300,000 | on | 142,171 | −52.61% | 606 ms |
+| 175,075 AAC | 300,000 | off | 810,414 | +170.14% | 1,424 ms |
+| 810,414 AAC | 486,248 | on | 213,556 | −56.08% | 603 ms |
+| 810,414 AAC | 486,248 | off | 589,727 | +21.28% | 1,418 ms |
+
+The last two jobs requested a 40% reduction on the larger generated MP4. The second used one retry. For the first AAC pair, RGB mean absolute differences from the source at 0.55, 2.55 and 4.55 seconds were 33.66 and 46.78 levels on decoded 160×90 previews. Timing shifts across color cuts affect this metric. It cannot establish perceived quality.
+
+Four cancellation runs took 364–371 ms including preparation and cleanup. Recovery encodes succeeded. Test-process private memory snapshots ranged from 226 to 372 MiB, ending at 370 MiB after recovery. These include the media generator and decoders. No sustained memory or quality claim follows from this sample. No performance budgets were supplied. Real footage, physical GPU attribution, long queues, low disk and perceptual sync remain outstanding.

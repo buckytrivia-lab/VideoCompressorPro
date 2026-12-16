@@ -203,6 +203,8 @@ public sealed partial class MainPage : Page
             $"Original {Size(source.Bytes)} → Estimated output · " + Summary(expected, Savings.Compare(source.Bytes, expected)) +
             $"\n{width} × {height} · {options.Limit(source.Fps):0.##} fps · {options.Audio / 1000} kbps audio\nBased on requested rates. Encoder variation and MP4 overhead can change the result.";
         var messages = new List<string>();
+        if (plan.Target > 0 && source.Bytes > 0 && source.Bytes <= plan.Target)
+            messages.Add("The original already fits this target. Re-encoding may reduce quality.");
         if (source.Bytes > 0 && expected >= source.Bytes) messages.Add("The output may be as large as the source or larger.");
         if (estimate.Excessive) messages.Add("This bitrate may cause visible quality loss.");
         if (estimate.LowSourceRate) messages.Add("The source rate is low for its resolution and frame rate. It may already be heavily compressed.");
@@ -366,11 +368,15 @@ public sealed partial class MainPage : Page
                 var item = inputs[i];
                 Status.Text = $"{i + 1} of {inputs.Count} · {item.File.Name}";
                 var plan = PlanFor(item) ?? throw new ArgumentOutOfRangeException();
+                int lastPercent = -1;
                 var progress = new Progress<double>(value =>
                 {
                     if (active != job || current != i || !double.IsFinite(value)) return;
+                    var percent = (int)Math.Clamp(value, 0, 100);
+                    if (percent == lastPercent && value >= 0) return;
+                    lastPercent = percent;
                     if (value < 0) Status.Text = "Over target. Retrying once from the original…";
-                    Bar.Value = Math.Clamp(value, 0, 100);
+                    Bar.Value = percent;
                     Overall.Value = Math.Max(Overall.Value, (i * 100 + Bar.Value) / inputs.Count);
                 });
                 var output = await Compression.RunAsync(item, folder, plan, Hardware.IsChecked == true, progress, job.Token);
@@ -385,7 +391,8 @@ public sealed partial class MainPage : Page
                     preferences.Record(new(DateTimeOffset.Now, item.Bytes, output.Bytes, output.Used.Options?.Hevc == true));
                     Persist();
                 }
-                Results.Items.Add($"{output.File.Name} · {codec} · {Summary(output.Bytes, Savings.Compare(item.Bytes, output.Bytes))}");
+                var variance = plan.Target > 0 ? $" · {plan.Deviation(output.Bytes):+0.00;-0.00;0}% vs target" : "";
+                Results.Items.Add($"{output.File.Name} · {codec} · {Summary(output.Bytes, Savings.Compare(item.Bytes, output.Bytes))}{variance}");
             }, (i, error) =>
             {
                 current = -1;

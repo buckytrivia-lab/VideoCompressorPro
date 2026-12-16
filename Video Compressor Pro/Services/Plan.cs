@@ -2,7 +2,7 @@
 
 internal enum Mode { Bitrate, MB, GB, Reduction, Small, Balanced, Quality }
 
-internal sealed record Plan(double Rate, long Target = 0, long Reserve = 0, bool Retry = false, EncodingOptions? Options = null)
+internal sealed record Plan(double Rate, long Target = 0, long Reserve = 0, bool Retry = false, EncodingOptions? Options = null, long FixedBytes = 0)
 {
     public static Plan? Preset(Mode mode, uint width, uint height, double fps, uint sourceBits)
     {
@@ -32,7 +32,8 @@ internal sealed record Plan(double Rate, long Target = 0, long Reserve = 0, bool
         if (target <= reserve) return null;
         var budget = (target - reserve) * 8m * TimeSpan.TicksPerSecond / duration.Ticks;
         var rate = decimal.Floor((budget - (audio ? audioBits : 0)) / 1000m);
-        return rate < 64 ? null : new((double)Math.Min(rate, 100000), target, reserve, retry);
+        var audioBytes = audio ? (long)decimal.Ceiling(audioBits * (decimal)duration.Ticks / (8m * TimeSpan.TicksPerSecond)) : 0;
+        return rate < 64 ? null : new((double)Math.Min(rate, 100000), target, reserve, retry, FixedBytes: reserve + audioBytes);
     }
 
     public decimal Deviation(long actual) => Target > 0 ? (actual - Target) * 100m / Target : 0;
@@ -40,7 +41,9 @@ internal sealed record Plan(double Rate, long Target = 0, long Reserve = 0, bool
     public Plan? Adjust(long actual)
     {
         if (!Retry || Target <= 0 || Deviation(actual) <= 2) return null;
-        var reduced = Math.Floor(Rate * Target / actual * 0.97);
-        return reduced >= 64 ? this with { Rate = reduced, Retry = false } : null;
+        if (FixedBytes >= Target || Rate <= 64) return null;
+        // Only the video payload can respond to a video bitrate correction.
+        var reduced = Math.Floor(Rate * (Target - FixedBytes) / (actual - FixedBytes) * 0.97);
+        return this with { Rate = Math.Max(64, reduced), Retry = false };
     }
 }

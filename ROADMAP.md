@@ -12,6 +12,6 @@ Every milestone requires manual review and explicit approval before progression.
 | M6 — Batch compression | M5 | Verify queue order, per-job errors, progress, cancellation and pause after the current job | Partial outputs and disk exhaustion | Implemented, manual review outstanding |
 | M7 — Advanced compression and codecs | M6 | Validate resolution, frame rate and audio choices, gate HEVC by capability and explain fallback | Codec availability and licensing | Implemented, manual review outstanding |
 | M8 — Settings, history and themes | M7 | Round-trip custom presets and preferences, clear local history and verify System, Light and Dark modes | Privacy and schema migration | Implemented, manual review outstanding |
-| M9 — Quality and performance optimization | M8 | Benchmark speed, memory, quality and size deviation across hardware and software against agreed budgets | Hardware variability | Pending |
+| M9 — Quality and performance optimization | M8 | Benchmark speed, memory, quality and size deviation across hardware and software against agreed budgets | Hardware variability | Implemented, manual review outstanding |
 | M10 — Branding and final UI polish | M9 | Verify independent icons, layout, scaling, keyboard access and contrast across supported themes | DPI and accessibility regressions | Pending |
 | M11 — Microsoft Store release preparation | M10 | Validate identity, privacy disclosures, package, clean install, upgrade, uninstall and certification checks before submission approval | Signing and Store requirements | Pending |

@@ -89,6 +89,12 @@ var tests = new (string Name, Action Run)[]
         Require(Make(Mode.MB, 1) == null && Make(Mode.Reduction, 100) == null &&
             Make(Mode.GB, double.NaN) == null, "infeasible");
     }),
+    ("Correction excludes fixed audio and mux budget", () =>
+    {
+        var plan = new Plan(1000, 1000000, Retry: true, FixedBytes: 500000);
+        Require(plan.Adjust(1500000)?.Rate == 485 && plan.Adjust(20000000)?.Rate == 64, "video-only adjustment");
+        Require((plan with { Rate = 64 }).Adjust(1500000) == null, "floor");
+    }),
     ("One optional correction above tolerance", () =>
     {
         var plan = new Plan(2000, 1000000, 0, true);

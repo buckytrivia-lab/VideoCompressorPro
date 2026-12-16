@@ -68,7 +68,9 @@ internal static class Compression
         bool hardware, IProgress<double> progress, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-
+        // Avoid applying cached duration, dimensions and estimates to replaced inputs.
+        if ((await source.File.GetBasicPropertiesAsync().AsTask(token)).Size != (ulong)source.Bytes)
+            throw new InvalidDataException("The source size changed. Import it again.");
         StorageFile? retained = null;
         long firstBytes = 0;
         var initial = plan;

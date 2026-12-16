@@ -1,4 +1,6 @@
 ﻿using System.Security.Cryptography;
+using System.Diagnostics;
+using Windows.Graphics.Imaging;
 using Video_Compressor_Pro.Services;
 using Windows.Media.Editing;
 using Windows.Media.MediaProperties;
@@ -78,14 +80,46 @@ internal static class NativeTests
             Check(frame.Size > 0);
             Console.WriteLine($"audio={audio}, input={new FileInfo(file.Path).Length}, output={new FileInfo(output.Path).Length}, duration={decoded.Duration}, reports={reports.Count}");
             var target = Plan.Create(Mode.MB, 0.3, source.Bytes, source.Duration, audio, true)!;
+            using var process = Process.GetCurrentProcess();
+            long Memory()
+            {
+                process.Refresh();
+                return process.PrivateMemorySize64 / 1048576;
+            }
+            var baseline = Memory();
+            var timer = Stopwatch.StartNew();
             var sized = await Compression.RunAsync(source, folder, target, audio, reports, default);
+            timer.Stop();
+            Console.WriteLine($"preferred={audio} elapsed={timer.ElapsedMilliseconds}ms privateMiB={baseline}->{Memory()}");
             Check(sized.Bytes > 0 && sized.Used.Rate <= target.Rate);
             Console.WriteLine($"target={target.Target} rates={target.Rate}/{sized.Used.Rate} measured={sized.Bytes} deviation={target.Deviation(sized.Bytes):F2}%");
             if (audio)
             {
+                timer.Restart();
                 var software = await Compression.RunAsync(source, folder, target, false, reports, default);
+                timer.Stop();
+                Console.WriteLine($"software elapsed={timer.ElapsedMilliseconds}ms privateMiB={Memory()}");
+                var original = await Samples(file);
+                Console.WriteLine($"Sample RGB MAE preferred={Error(original, await Samples(sized.File)):F2} software={Error(original, await Samples(software.File)):F2}");
                 Console.WriteLine($"Software request {software.Used.Rate} kbps, {software.Bytes} bytes, deviation {target.Deviation(software.Bytes):F2}%");
                 Check(software.Bytes > 0);
+                // Use the larger generated MP4 to exercise an actual reduction on the same content.
+                var larger = await Source.ReadAsync(software.Bytes > sized.Bytes ? software.File : sized.File, default);
+                var reduction = Plan.Create(Mode.Reduction, 40, larger.Bytes, larger.Duration, larger.HasAudio, true);
+                if (reduction != null)
+                {
+                    foreach (var prefer in new[] { true, false })
+                    {
+                        var tracking = new Reports();
+                        timer.Restart();
+                        var reduced = await Compression.RunAsync(larger, folder, reduction, prefer, tracking, default);
+                        timer.Stop();
+                        Check(tracking.Retries <= 1 && reduced.Bytes == new FileInfo(reduced.File.Path).Length);
+                        Console.WriteLine($"Reduction preferred={prefer} input={larger.Bytes} target={reduction.Target} result={reduced.Bytes} deviation={reduction.Deviation(reduced.Bytes):F2}% retries={tracking.Retries} elapsed={timer.ElapsedMilliseconds}ms privateMiB={Memory()}");
+                        await reduced.File.DeleteAsync(StorageDeleteOption.PermanentDelete);
+                    }
+                }
+                else Console.WriteLine("40% reduction infeasible for generated stream");
             }
             if (audio)
             {
@@ -104,13 +138,28 @@ internal static class NativeTests
                 Console.WriteLine($"Scaled {info.Video.Width}x{info.Video.Height} {info.Fps} fps, audio={info.HasAudio}");
                 Check(info.Video.Height == 480 && !info.HasAudio && info.Fps is > 0 and <= 24.1);
             }
-            using var stop = new CancellationTokenSource();
             try
             {
-                await Compression.RunAsync(source, folder, new Plan(500), false, new Reports(stop), stop.Token);
-                throw new Exception("Cancellation ignored");
+                await Compression.RunAsync(source with { Bytes = source.Bytes + 1 }, folder, new Plan(500), false, reports, default);
+                throw new Exception("Stale metadata accepted");
             }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+            catch (InvalidDataException) { }
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                using var stop = new CancellationTokenSource();
+                timer.Restart();
+                try
+                {
+                    await Compression.RunAsync(source, folder, new Plan(500), false, new Reports(stop), stop.Token);
+                    throw new Exception("Cancellation ignored");
+                }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+                Console.WriteLine($"Cancel run {attempt + 1} including prepare and cleanup {timer.ElapsedMilliseconds}ms privateMiB={Memory()}");
+            }
+            var recovered = await Compression.RunAsync(source, folder, new Plan(450), audio, reports, default);
+            Check(recovered.Bytes > 0);
+            await recovered.File.DeleteAsync(StorageDeleteOption.PermanentDelete);
+            Console.WriteLine($"Recovery privateMiB={Memory()}");
             Check(dir.GetFiles("*.mp4").Length == (audio ? 6 : 4) && hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(file.Path))));
             var corrupt = await folder.CreateFileAsync("bad.mp4");
             await File.WriteAllTextAsync(corrupt.Path, "invalid");
@@ -121,11 +170,38 @@ internal static class NativeTests
         finally { dir.Delete(true); }
     }
 
+    // Small, time-aligned decoded previews. This only measures sampled RGB differences.
+    private static async Task<byte[]> Samples(StorageFile file)
+    {
+        var composition = new MediaComposition();
+        composition.Clips.Add(await MediaClip.CreateFromFileAsync(file));
+        var samples = new List<byte>();
+        foreach (int ms in new[] { 550, 2550, 4550 })
+        {
+            using var stream = await composition.GetThumbnailAsync(TimeSpan.FromMilliseconds(ms), 160, 90,
+                VideoFramePrecision.NearestFrame);
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+            var pixels = (await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
+                new BitmapTransform(), ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage)).DetachPixelData();
+            for (int i = 0; i < pixels.Length; i++)
+                if (i % 4 != 3) samples.Add(pixels[i]);
+        }
+        return samples.ToArray();
+    }
+
+    private static double Error(byte[] input, byte[] output)
+    {
+        Check(input.Length == output.Length && input.Length > 0);
+        return input.Zip(output, (a, b) => Math.Abs(a - b)).Average();
+    }
+
     private sealed class Reports(CancellationTokenSource? stop = null) : IProgress<double>
     {
         public int Count;
+        public int Retries;
         public void Report(double value)
         {
+            if (value < 0) Interlocked.Increment(ref Retries);
             Interlocked.Increment(ref Count);
             stop?.Cancel();
         }

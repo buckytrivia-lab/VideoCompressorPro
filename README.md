@@ -4,13 +4,13 @@ A native, offline Windows video compressor intended for Microsoft Store distribu
 
 Select one or more local videos. Choose a video, enter whole video kbps (1 to 100,000), choose whether to prefer hardware and select Compress. Pick a writable destination folder. The app defaults to a unique H.264 MP4 with stereo AAC when audio is present. Encoding may increase size. Windows codec support varies. Hardware use is unconfirmed.
 
-Import displays stored dimensions, orientation, duration, reported frame rate, video and audio stream information and an optional Windows thumbnail. Changing the bitrate recalculates the estimated payload without decoding the video again. Compare the measured result with the source after encoding. Low-rate and quality warnings are heuristics. Metadata supplied by Windows can be absent or inaccurate, especially with variable frame rates. Missing essential stream information can prevent encoding.
+For the first readable video, import displays stored dimensions, orientation, duration, reported frame rate, video and audio stream information and an optional Windows thumbnail. Changing the bitrate recalculates the estimated payload without decoding the video again. Compare the measured result with the source after encoding. Low-rate and quality warnings are heuristics. Metadata supplied by Windows can be absent or inaccurate, especially with variable frame rates. Missing essential stream information can prevent encoding.
 
 Storage comparisons, presets, history and themes are available. Visual polish and Store preparation remain pending. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
 
 ## Development
 
-Use Windows 11 x64, Visual Studio with WinUI and MSIX development tools, Windows SDK 10.0.26100.0, a .NET SDK supporting net10.0 and .slnx, and the .NET 10 runtime. The inspected machine has Visual Studio 18 and SDK 11.0.101. Restore requires NuGet access or previously cached packages. The application uses C#, XAML and Windows App SDK 2.7.2.
+Use Windows 11 x64, Visual Studio with WinUI and MSIX development tools, Windows SDK 10.0.26100.0, a .NET SDK supporting net10.0 and .slnx, and the .NET 10 runtime. The inspected machine has Visual Studio 18 and SDK 11.0.101. Restore requires NuGet access or previously cached packages. The application uses C#, XAML and Windows App SDK 2.7.2. Use the packaged launch profile for Windows App Runtime activation.
 
 From PowerShell in the repository root run
 
@@ -52,3 +52,7 @@ Expand Video and audio for a short-edge limit, fps cap, AAC bitrate or audio rem
 ## M8
 
 Under Preferences, select System, Light or Dark and save current settings and theme to restore them at launch. Add, apply or remove up to 20 named presets. History keeps the last 50 successful outputs locally by time, codec and byte counts. Clear history removes those entries without touching videos.
+
+## M9
+
+The UI warns when a source already fits and reports per-file deviation. An optional correction discounts fixed audio and container costs. Reimport if file size changes. Targets can be missed by a wide margin. See ARCHITECTURE.md for the focused Release measurements and verification gaps.
