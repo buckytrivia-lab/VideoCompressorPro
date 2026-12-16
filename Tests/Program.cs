@@ -11,6 +11,12 @@ var manifest = XDocument.Load(Path.Combine(app, "Package.appxmanifest"));
 var project = XDocument.Load(Path.Combine(app, "Video Compressor Pro.csproj"));
 var tests = new (string Name, Action Run)[]
 {
+    ("Presets respond to dimensions, fps and source limits", () =>
+    {
+        double Rate(Mode m, uint input = 0) => Plan.Preset(m, 1920, 1080, 30, input)!.Rate;
+        Require(Rate(Mode.Small) < Rate(Mode.Balanced) && Rate(Mode.Balanced) < Rate(Mode.Quality), "ordering");
+        Require(Rate(Mode.Balanced, 1000000) == 750 && Plan.Preset(Mode.Quality, 10, 20, 0, 0) == null, "limits");
+    }),
     ("Decimal targets, reserve and audio", () =>
     {
         var t = TimeSpan.FromSeconds(60);

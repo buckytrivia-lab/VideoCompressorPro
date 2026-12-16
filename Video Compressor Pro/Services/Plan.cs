@@ -1,9 +1,20 @@
 ﻿namespace Video_Compressor_Pro.Services;
 
-internal enum Mode { Bitrate, MB, GB, Reduction }
+internal enum Mode { Bitrate, MB, GB, Reduction, Small, Balanced, Quality }
 
 internal sealed record Plan(double Rate, long Target = 0, long Reserve = 0, bool Retry = false)
 {
+    public static Plan? Preset(Mode mode, uint width, uint height, double fps, uint sourceBits)
+    {
+        if (width == 0 || height == 0 || !double.IsFinite(fps) || fps <= 0) return null;
+        var density = mode switch { Mode.Small => 0.04, Mode.Balanced => 0.075, Mode.Quality => 0.13, _ => 0 };
+        if (density == 0) return null;
+        var rate = width * (double)height * fps * density / 1000;
+        if (sourceBits > 0)
+            rate = Math.Min(rate, sourceBits / 1000d * (mode == Mode.Small ? 0.5 : mode == Mode.Balanced ? 0.75 : 0.95));
+        return new(Math.Clamp(Math.Round(rate), 64, 100000));
+    }
+
     public static Plan? Create(Mode mode, double value, long original, TimeSpan duration, bool audio, bool retry)
     {
         if (!double.IsFinite(value) || value <= 0 || duration <= TimeSpan.Zero) return null;

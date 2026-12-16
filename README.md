@@ -36,3 +36,7 @@ The dependency-free console runner returns a nonzero exit code on failure. It ch
 ## M4
 
 Enter decimal MB or GB, or the percentage to remove. Targets are approximate. The optional second pass starts from the original for overshoots above 2% if a lower viable rate remains. Allow space for both attempts. A codec may still miss the budget substantially.
+
+## M5
+
+Choose Smaller file, Balanced (default), Higher quality or custom bitrate, size or reduction. Drop a local video or use Alt+O. Alt+C opens destination selection. Compare original, estimated and measured bytes. Presets are relative, not guaranteed quality levels.

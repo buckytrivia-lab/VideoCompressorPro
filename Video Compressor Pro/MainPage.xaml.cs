@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage.FileProperties;
 using Video_Compressor_Pro.Services;
 using Windows.Storage.Pickers;
+using Windows.Storage;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace Video_Compressor_Pro;
 
@@ -21,7 +23,8 @@ public sealed partial class MainPage : Page
         {
             int index = Method.SelectedIndex;
             Rate.Header = Method.SelectedItem;
-            Retry.Visibility = index == 0 ? Visibility.Collapsed : Visibility.Visible;
+            Rate.Visibility = index >= 4 ? Visibility.Collapsed : Visibility.Visible;
+            Retry.Visibility = index is 0 or >= 4 ? Visibility.Collapsed : Visibility.Visible;
             Rate.SmallChange = index switch { 0 => 100, 2 => 0.1, _ => 1 };
             Rate.Value = index switch { 0 => 2000, 1 => 25, 2 => 1, _ => 50 };
             UpdateEstimate();
@@ -37,7 +40,9 @@ public sealed partial class MainPage : Page
         Size(bytes) + (savings is not { } delta ? " · savings unavailable" :
             $" · {Math.Abs(delta.Bytes):N0} bytes ({Math.Abs(delta.Percent):N1}%) {(delta.Bytes < 0 ? "larger" : "saved")}");
 
-    private Plan? SelectedPlan() => source == null ? null : Plan.Create((Mode)Method.SelectedIndex,
+    private Plan? SelectedPlan() => source == null ? null : Method.SelectedIndex >= 4
+        ? Plan.Preset((Mode)Method.SelectedIndex, source.Video.Width, source.Video.Height, source.Fps, source.Video.Bitrate)
+        : Plan.Create((Mode)Method.SelectedIndex,
         Rate.Value, source.Bytes, source.Duration, source.HasAudio, Retry.IsChecked == true);
 
     private void UpdateEstimate()
@@ -53,8 +58,8 @@ public sealed partial class MainPage : Page
             return;
         }
         var expected = estimate.Bytes + plan.Reserve;
-        Prediction.Text = (plan.Target > 0 ? $"Approximate target {Size(plan.Target)} · {plan.Rate:N0} kbps video\n" : "") +
-            "Estimated output · " + Summary(expected, Savings.Compare(source.Bytes, expected)) +
+        Prediction.Text = (plan.Target > 0 ? $"Approximate target {Size(plan.Target)} · {plan.Rate:N0} kbps video\n" : $"{plan.Rate:N0} kbps video\n") +
+            $"Original {Size(source.Bytes)} → Estimated output · " + Summary(expected, Savings.Compare(source.Bytes, expected)) +
             "\nBased on requested rates. Encoder variation and MP4 overhead can change the result.";
         var messages = new List<string>();
         if (source.Bytes > 0 && expected >= source.Bytes) messages.Add("The output may be as large as the source or larger.");
@@ -102,6 +107,11 @@ public sealed partial class MainPage : Page
     private void Prepare(object picker)
     {
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(window));
+        LockInputs();
+    }
+
+    private void LockInputs()
+    {
         Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Start.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = false;
         Bar.Value = 0;
         Status.Text = "";
@@ -126,7 +136,37 @@ public sealed partial class MainPage : Page
                 picker.FileTypeFilter.Add(ext);
             Prepare(picker);
             var file = await picker.PickSingleFileAsync();
-            if (file == null) return;
+            if (file != null) await Import(file);
+        }
+        catch (Exception) { Status.Text = "Could not open the picker or video."; }
+        finally { Finish(); }
+    }
+
+    private void DragFiles(object sender, DragEventArgs args)
+    {
+        args.AcceptedOperation = Open.IsEnabled && args.DataView.Contains(StandardDataFormats.StorageItems)
+            ? DataPackageOperation.Copy : DataPackageOperation.None;
+    }
+
+    private async void DropFiles(object sender, DragEventArgs args)
+    {
+        if (!Open.IsEnabled || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        var deferral = args.GetDeferral();
+        LockInputs();
+        try
+        {
+            var items = await args.DataView.GetStorageItemsAsync();
+            if (items.Count == 1 && items[0] is StorageFile file) await Import(file);
+            else Status.Text = "Drop a single video file.";
+        }
+        catch (Exception) { Status.Text = "Cannot read the dropped file."; }
+        finally { deferral.Complete(); Finish(); }
+    }
+
+    private async Task Import(StorageFile file)
+    {
+        try
+        {
             source = null;
             Preview.Source = null;
             Actual.Text = "";
@@ -143,7 +183,6 @@ public sealed partial class MainPage : Page
             Preview.Source = null;
             Details.Text = "Unable to open this video. Check file access, format and installed codecs.";
         }
-        finally { Finish(); }
     }
 
     private async void Encode(object sender, RoutedEventArgs args)
@@ -167,7 +206,7 @@ public sealed partial class MainPage : Page
             });
             var output = await Compression.RunAsync(source, folder, plan, Hardware.IsChecked == true, progress, job.Token);
             Bar.Value = 100;
-            Actual.Text = $"Measured output at {output.Used.Rate:N0} kbps requested · " +
+            Actual.Text = $"Original {Size(source.Bytes)} → Measured output at {output.Used.Rate:N0} kbps requested · " +
                 Summary(output.Bytes, Savings.Compare(source.Bytes, output.Bytes));
             if (plan.Target > 0)
                 Actual.Text += $"\nTarget deviation {plan.Deviation(output.Bytes):+0.00;-0.00;0}%";

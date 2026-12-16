@@ -51,3 +51,7 @@ Treat HEVC decode and encode as separate capabilities. Validate installed compon
 ## M4
 
 Plan reserves 4,096 bytes plus 1.5% and 600 bytes per second for muxing, subtracts the AAC allocation and floors video kbps. Reject below 64 kbps, cap at 100,000. These are provisional safeguards. Compare measured deviation with zero and flag overshoots for optional correction. A valid under-budget retry wins, otherwise keep the closer overshoot. The 2% trigger is not a tolerance guarantee. Test on longer real clips, check free space, cancellation and target deviation manually.
+
+## M5
+
+Provisional responsive Fluent layout stacks cards below 860 effective pixels. Presets scale by pixel rate and cap against available source bitrate. Test keyboard navigation, drag and drop, resizing, high contrast and scaling manually before final visual approval.
