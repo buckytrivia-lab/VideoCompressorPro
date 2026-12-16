@@ -65,7 +65,7 @@ internal static class NativeTests
             var existing = await folder.CreateFileAsync("sample compressed.mp4");
             await File.WriteAllTextAsync(existing.Path, "keep");
             var reports = new Reports();
-            var measured = await Compression.RunAsync(source, folder, 450, audio, reports, default);
+            var measured = await Compression.RunAsync(source, folder, new Plan(450), audio, reports, default);
             var output = measured.File;
             Check(measured.Bytes == new FileInfo(output.Path).Length && source.Bytes == new FileInfo(file.Path).Length);
             Check(source.Fps > 0 && source.Video.Subtype == "H264" && source.Predict(450) != null);
@@ -77,14 +77,24 @@ internal static class NativeTests
             using var frame = await decoded.GetThumbnailAsync(TimeSpan.FromSeconds(3), 160, 90, VideoFramePrecision.NearestFrame);
             Check(frame.Size > 0);
             Console.WriteLine($"audio={audio}, input={new FileInfo(file.Path).Length}, output={new FileInfo(output.Path).Length}, duration={decoded.Duration}, reports={reports.Count}");
+            var target = Plan.Create(Mode.MB, 0.3, source.Bytes, source.Duration, audio, true)!;
+            var sized = await Compression.RunAsync(source, folder, target, audio, reports, default);
+            Check(sized.Bytes > 0 && sized.Used.Rate <= target.Rate);
+            Console.WriteLine($"target={target.Target} rates={target.Rate}/{sized.Used.Rate} measured={sized.Bytes} deviation={target.Deviation(sized.Bytes):F2}%");
+            if (audio)
+            {
+                var software = await Compression.RunAsync(source, folder, target, false, reports, default);
+                Console.WriteLine($"Software request {software.Used.Rate} kbps, {software.Bytes} bytes, deviation {target.Deviation(software.Bytes):F2}%");
+                Check(software.Bytes > 0);
+            }
             using var stop = new CancellationTokenSource();
             try
             {
-                await Compression.RunAsync(source, folder, 500, false, new Reports(stop), stop.Token);
+                await Compression.RunAsync(source, folder, new Plan(500), false, new Reports(stop), stop.Token);
                 throw new Exception("Cancellation ignored");
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
-            Check(dir.GetFiles("*.mp4").Length == 3 && hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(file.Path))));
+            Check(dir.GetFiles("*.mp4").Length == (audio ? 5 : 4) && hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(file.Path))));
             var corrupt = await folder.CreateFileAsync("bad.mp4");
             await File.WriteAllTextAsync(corrupt.Path, "invalid");
             try { await Source.ReadAsync(corrupt, default); }

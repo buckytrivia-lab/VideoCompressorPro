@@ -47,3 +47,7 @@ For a future target of B bytes and duration D seconds, estimate video bits per s
 Requested rates may drift with driver, scene complexity and rate control. Measure absolute and relative size error before choosing tolerances. Consider at most one user-visible retry from the original when an overshoot exceeds tolerance and a lower rate remains viable. Respect cancellation and available space. Never promise exact size or lossless output. Already compressed inputs may grow. Warn about aggressive targets, compare quality and report negative savings honestly.
 
 Treat HEVC decode and encode as separate capabilities. Validate installed components, hardware, playback compatibility and applicable distribution and licensing terms before offering it. Do not bundle codecs or assume entitlement. Keep H.264 available where supported and explain any proposed codec change. No licensing determination has been made.
+
+## M4
+
+Plan reserves 4,096 bytes plus 1.5% and 600 bytes per second for muxing, subtracts the AAC allocation and floors video kbps. Reject below 64 kbps, cap at 100,000. These are provisional safeguards. Compare measured deviation with zero and flag overshoots for optional correction. A valid under-budget retry wins, otherwise keep the closer overshoot. The 2% trigger is not a tolerance guarantee. Test on longer real clips, check free space, cancellation and target deviation manually.

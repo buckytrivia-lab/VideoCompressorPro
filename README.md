@@ -32,3 +32,7 @@ dotnet Tests/bin/Release/net10.0-windows10.0.26100.0/VideoCompressorPro.Tests.dl
 ```
 
 The dependency-free console runner returns a nonzero exit code on failure. It checks declared capabilities, packaged images, direct version pins and local project paths. It inspects source XML, so keep build outputs in the repository. It also generates temporary silent and tone clips, requests native encoding, decodes a frame, checks source hashes, collisions, corrupt input and cancellation. Windows media components are required. The suite also checks size arithmetic, signed savings, missing data and heuristic warnings. UI behavior and perceptual sync require manual testing. No test adapter is required.
+
+## M4
+
+Enter decimal MB or GB, or the percentage to remove. Targets are approximate. The optional second pass starts from the original for overshoots above 2% if a lower viable rate remains. Allow space for both attempts. A codec may still miss the budget substantially.

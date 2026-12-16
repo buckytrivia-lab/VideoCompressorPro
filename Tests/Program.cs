@@ -11,6 +11,23 @@ var manifest = XDocument.Load(Path.Combine(app, "Package.appxmanifest"));
 var project = XDocument.Load(Path.Combine(app, "Video Compressor Pro.csproj"));
 var tests = new (string Name, Action Run)[]
 {
+    ("Decimal targets, reserve and audio", () =>
+    {
+        var t = TimeSpan.FromSeconds(60);
+        Plan? Make(Mode m, double v, bool audio = true) => Plan.Create(m, v, 20000000, t, audio, true);
+        var plan = Make(Mode.MB, 10)!;
+        Require(plan == Make(Mode.GB, 0.01) && plan == Make(Mode.Reduction, 50), "units");
+        Require(plan.Target == 10000000 && plan.Reserve == 190096 &&
+            Make(Mode.MB, 10, false)!.Rate == plan.Rate + 128, "allocation");
+        Require(Make(Mode.MB, 1) == null && Make(Mode.Reduction, 100) == null &&
+            Make(Mode.GB, double.NaN) == null, "infeasible");
+    }),
+    ("One optional correction above tolerance", () =>
+    {
+        var plan = new Plan(2000, 1000000, 0, true);
+        Require(plan.Adjust(1020000) == null && plan.Adjust(1100000) is { Rate: 1763, Retry: false }
+            && plan.Adjust(1100000)!.Adjust(1200000) == null && plan.Deviation(1100000) == 10, "retry");
+    }),
     ("Video and AAC payload estimates", () =>
     {
         var minute = TimeSpan.FromMinutes(1);

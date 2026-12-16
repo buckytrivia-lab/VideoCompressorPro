@@ -28,7 +28,7 @@ internal sealed record Source(StorageFile File, TimeSpan Duration, VideoEncoding
     }
 }
 
-internal sealed record Output(StorageFile File, long Bytes);
+internal sealed record Output(StorageFile File, long Bytes, Plan Used);
 
 internal static class Compression
 {
@@ -62,52 +62,81 @@ internal static class Compression
     public static bool Retry(bool hardware, TranscodeFailureReason reason) =>
         hardware && reason is TranscodeFailureReason.InvalidProfile or TranscodeFailureReason.CodecNotFound or TranscodeFailureReason.Unknown;
 
-    public static async Task<Output> RunAsync(Source source, StorageFolder folder, double kbps,
+    public static async Task<Output> RunAsync(Source source, StorageFolder folder, Plan plan,
         bool hardware, IProgress<double> progress, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var profile = Profile(source.Video, source.HasAudio, kbps);
-        while (true)
+
+        StorageFile? retained = null;
+        long firstBytes = 0;
+        var initial = plan;
+        try
         {
-            token.ThrowIfCancellationRequested();
-            var partial = await folder.CreateFileAsync($".vcp-{Guid.NewGuid():N}.mp4", CreationCollisionOption.FailIfExists);
-            bool published = false;
-            try
+            while (true)
             {
                 token.ThrowIfCancellationRequested();
-                var encoder = new MediaTranscoder { AlwaysReencode = true, HardwareAccelerationEnabled = hardware };
-                var prepared = await encoder.PrepareFileTranscodeAsync(source.File, partial, profile).AsTask(token);
-                if (!prepared.CanTranscode)
+                var profile = Profile(source.Video, source.HasAudio, plan.Rate);
+                var partial = await folder.CreateFileAsync($".vcp-{Guid.NewGuid():N}.mp4", CreationCollisionOption.FailIfExists);
+                bool keep = false;
+                try
                 {
-                    if (Retry(hardware, prepared.FailureReason))
+                    token.ThrowIfCancellationRequested();
+                    var encoder = new MediaTranscoder { AlwaysReencode = true, HardwareAccelerationEnabled = hardware };
+                    var prepared = await encoder.PrepareFileTranscodeAsync(source.File, partial, profile).AsTask(token);
+                    if (!prepared.CanTranscode)
                     {
-                        hardware = false;
+                        if (Retry(hardware, prepared.FailureReason))
+                        {
+                            hardware = false;
+                            continue;
+                        }
+                        throw new NotSupportedException("Windows rejected this input or encoding profile.");
+                    }
+                    await prepared.TranscodeAsync().AsTask(token, progress);
+                    token.ThrowIfCancellationRequested();
+                    var result = await MediaEncodingProfile.CreateFromFileAsync(partial).AsTask(token);
+                    var duration = (await partial.Properties.GetVideoPropertiesAsync().AsTask(token)).Duration;
+                    var bytes = checked((long)(await partial.GetBasicPropertiesAsync().AsTask(token)).Size);
+                    if (bytes <= 0 || result.Container?.Subtype != profile.Container.Subtype ||
+                        result.Video?.Subtype != profile.Video.Subtype || result.Audio?.Subtype != profile.Audio?.Subtype ||
+                        result.Video.Width != source.Video.Width || result.Video.Height != source.Video.Height ||
+                        duration <= TimeSpan.Zero || Math.Abs((duration - source.Duration).TotalSeconds) > 0.5)
+                        throw new InvalidDataException("Output validation failed.");
+
+                    if (plan.Adjust(bytes) is { } next)
+                    {
+                        retained = partial;
+                        keep = true;
+                        firstBytes = bytes;
+                        plan = next;
+                        progress.Report(-1);
                         continue;
                     }
-                    throw new NotSupportedException("Windows rejected this input or encoding profile.");
-                }
-                await prepared.TranscodeAsync().AsTask(token, progress);
-                token.ThrowIfCancellationRequested();
-                var result = await MediaEncodingProfile.CreateFromFileAsync(partial).AsTask(token);
-                var duration = (await partial.Properties.GetVideoPropertiesAsync().AsTask(token)).Duration;
-                var bytes = checked((long)(await partial.GetBasicPropertiesAsync().AsTask(token)).Size);
-                if (bytes <= 0 || result.Container?.Subtype != profile.Container.Subtype ||
-                    result.Video?.Subtype != profile.Video.Subtype || result.Audio?.Subtype != profile.Audio?.Subtype ||
-                    result.Video.Width != source.Video.Width || result.Video.Height != source.Video.Height ||
-                    duration <= TimeSpan.Zero || Math.Abs((duration - source.Duration).TotalSeconds) > 0.5)
-                    throw new InvalidDataException("Output validation failed.");
 
-                // Rename is the commit point. Cancellation cannot interrupt publication.
-                token.ThrowIfCancellationRequested();
-                await partial.RenameAsync(Path.GetFileNameWithoutExtension(source.File.Name) + " compressed.mp4",
-                    NameCollisionOption.GenerateUniqueName);
-                published = true;
-                return new(partial, bytes);
+                    // Rename is the commit point. Cancellation cannot interrupt publication.
+                    token.ThrowIfCancellationRequested();
+                    var chooseFirst = retained != null && Math.Abs(firstBytes - plan.Target) < Math.Abs(bytes - plan.Target)
+                        && bytes > plan.Target;
+                    var winner = chooseFirst ? retained! : partial;
+                    await winner.RenameAsync(Path.GetFileNameWithoutExtension(source.File.Name) + " compressed.mp4",
+                        NameCollisionOption.GenerateUniqueName);
+                    if (chooseFirst)
+                    {
+                        retained = null;
+                        return new(winner, firstBytes, initial);
+                    }
+                    keep = true;
+                    return new(winner, bytes, plan);
+                }
+                finally
+                {
+                    if (!keep) await partial.DeleteAsync(StorageDeleteOption.PermanentDelete);
+                }
             }
-            finally
-            {
-                if (!published) await partial.DeleteAsync(StorageDeleteOption.PermanentDelete);
-            }
+        }
+        finally
+        {
+            if (retained != null) await retained.DeleteAsync(StorageDeleteOption.PermanentDelete);
         }
     }
 }

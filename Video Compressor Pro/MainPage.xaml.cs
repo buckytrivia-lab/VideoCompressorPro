@@ -17,6 +17,15 @@ public sealed partial class MainPage : Page
     public MainPage()
     {
         InitializeComponent();
+        Method.SelectionChanged += (_, _) =>
+        {
+            int index = Method.SelectedIndex;
+            Rate.Header = Method.SelectedItem;
+            Retry.Visibility = index == 0 ? Visibility.Collapsed : Visibility.Visible;
+            Rate.SmallChange = index switch { 0 => 100, 2 => 0.1, _ => 1 };
+            Rate.Value = index switch { 0 => 2000, 1 => 25, 2 => 1, _ => 50 };
+            UpdateEstimate();
+        };
         Rate.ValueChanged += (_, _) => UpdateEstimate();
     }
 
@@ -28,20 +37,27 @@ public sealed partial class MainPage : Page
         Size(bytes) + (savings is not { } delta ? " · savings unavailable" :
             $" · {Math.Abs(delta.Bytes):N0} bytes ({Math.Abs(delta.Percent):N1}%) {(delta.Bytes < 0 ? "larger" : "saved")}");
 
+    private Plan? SelectedPlan() => source == null ? null : Plan.Create((Mode)Method.SelectedIndex,
+        Rate.Value, source.Bytes, source.Duration, source.HasAudio, Retry.IsChecked == true);
+
     private void UpdateEstimate()
     {
         Warnings.Text = Prediction.Text = "";
         if (source == null) return;
-        var estimate = source.Predict(Rate.Value);
-        if (estimate == null)
+        var plan = SelectedPlan();
+        var estimate = plan == null ? null : source.Predict(plan.Rate);
+        Start.IsEnabled = Open.IsEnabled && plan != null;
+        if (estimate == null || plan == null)
         {
-            Prediction.Text = "Estimate unavailable. Check the bitrate.";
+            Prediction.Text = "Invalid value or too little space for audio, MP4 overhead and video.";
             return;
         }
-        Prediction.Text = "Estimated output · " + Summary(estimate.Bytes, estimate.Savings) +
+        var expected = estimate.Bytes + plan.Reserve;
+        Prediction.Text = (plan.Target > 0 ? $"Approximate target {Size(plan.Target)} · {plan.Rate:N0} kbps video\n" : "") +
+            "Estimated output · " + Summary(expected, Savings.Compare(source.Bytes, expected)) +
             "\nBased on requested rates. Encoder variation and MP4 overhead can change the result.";
         var messages = new List<string>();
-        if (estimate.MayGrow) messages.Add("The output may be as large as the source or larger.");
+        if (source.Bytes > 0 && expected >= source.Bytes) messages.Add("The output may be as large as the source or larger.");
         if (estimate.Excessive) messages.Add("This bitrate may cause visible quality loss.");
         if (estimate.LowSourceRate) messages.Add("The source rate is low for its resolution and frame rate. It may already be heavily compressed.");
         Warnings.Text = string.Join("\n", messages);
@@ -86,7 +102,7 @@ public sealed partial class MainPage : Page
     private void Prepare(object picker)
     {
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(window));
-        Open.IsEnabled = Start.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = false;
+        Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Start.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = false;
         Bar.Value = 0;
         Status.Text = "";
     }
@@ -96,8 +112,8 @@ public sealed partial class MainPage : Page
         active?.Dispose();
         active = null;
         Stop.IsEnabled = false;
-        Open.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = true;
-        Start.IsEnabled = source != null;
+        Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = true;
+        Start.IsEnabled = SelectedPlan() != null;
         if (closing) window.Close();
     }
 
@@ -132,7 +148,7 @@ public sealed partial class MainPage : Page
 
     private async void Encode(object sender, RoutedEventArgs args)
     {
-        if (source == null || active != null) return;
+        if (source == null || active != null || SelectedPlan() is not { } plan) return;
         try
         {
             var picker = new FolderPicker();
@@ -146,12 +162,15 @@ public sealed partial class MainPage : Page
             Status.Text = "Preparing and compressing…";
             var progress = new Progress<double>(value =>
             {
+                if (active == job && value < 0) Status.Text = "Over target. Retrying once from the original…";
                 if (active == job && double.IsFinite(value)) Bar.Value = Math.Clamp(value, 0, 100);
             });
-            var output = await Compression.RunAsync(source, folder, Rate.Value, Hardware.IsChecked == true, progress, job.Token);
+            var output = await Compression.RunAsync(source, folder, plan, Hardware.IsChecked == true, progress, job.Token);
             Bar.Value = 100;
-            Actual.Text = $"Measured output at {Rate.Value:N0} kbps requested · " +
+            Actual.Text = $"Measured output at {output.Used.Rate:N0} kbps requested · " +
                 Summary(output.Bytes, Savings.Compare(source.Bytes, output.Bytes));
+            if (plan.Target > 0)
+                Actual.Text += $"\nTarget deviation {plan.Deviation(output.Bytes):+0.00;-0.00;0}%";
             Status.Text = $"Saved to {output.File.Path}";
         }
         catch (OperationCanceledException) { Status.Text = "Cancelled."; }

@@ -9,8 +9,15 @@
             <Image x:Name="Preview" MaxWidth="240" MaxHeight="135" HorizontalAlignment="Left" Stretch="Uniform"
                    AutomationProperties.Name="Video preview" />
             <TextBlock x:Name="Details" TextWrapping="Wrap" Text="Choose a local video to start." />
+            <ComboBox x:Name="Method" Header="Compression method" SelectedIndex="0">
+                <x:String>Video bitrate (kbps)</x:String>
+                <x:String>Target size (MB)</x:String>
+                <x:String>Target size (GB)</x:String>
+                <x:String>Reduce by (%)</x:String>
+            </ComboBox>
+            <CheckBox x:Name="Retry" Visibility="Collapsed" Content="Try once more if over target by more than 2%" />
             <NumberBox x:Name="Rate" Header="H.264 video bitrate (kbps)" Value="2000"
-                       Minimum="1" Maximum="100000" SmallChange="100" SpinButtonPlacementMode="Compact" />
+                       Minimum="0" SmallChange="100" SpinButtonPlacementMode="Compact" />
             <TextBlock x:Name="Prediction" TextWrapping="Wrap" />
             <TextBlock x:Name="Warnings" TextWrapping="Wrap" FontWeight="SemiBold" />
             <CheckBox x:Name="Hardware" Content="Prefer hardware acceleration" IsChecked="True" />
