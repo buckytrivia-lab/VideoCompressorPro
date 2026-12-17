@@ -2,22 +2,19 @@
 
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
-  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap10 rescap">
 
   <Identity
-    Name="078147ab-e08e-4d4d-8560-ba3cf1eb79d0"
-    Publisher="CN=Latheef"
+    Name="9643LATHEEF.VideoCompressorProCompressResizeShrink"
+    Publisher="CN=7D2BD755-42F6-4E53-B00B-430833949574"
     Version="1.0.0.0" />
-
-  <mp:PhoneIdentity PhoneProductId="078147ab-e08e-4d4d-8560-ba3cf1eb79d0" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
     <DisplayName>Video Compressor Pro</DisplayName>
-    <PublisherDisplayName>Latheef</PublisherDisplayName>
+    <PublisherDisplayName>LATHEEF</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <uap10:PackageIntegrity>
       <uap10:Content Enforcement="on"/>

@@ -8,9 +8,9 @@ Each video card shows stored dimensions, duration and an optional Windows thumbn
 
 Storage comparisons, presets, history and themes are available. The application uses independent compression artwork. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
 
-## Release candidate
+## Microsoft Store package
 
-See [release checks and packaging](RELEASE.md) for the unsigned x64 1.0.0.0 candidate, known limitations and remaining Store steps. The [privacy policy](PRIVACY.md) and [Store listing](STORE.md) are drafts.
+See [release checks and packaging](RELEASE.md) for the x64 1.0.0.0 upload for Store ID 9NP2WH41VS3H, known limitations and remaining Store steps. The [privacy policy](PRIVACY.md) and [Store listing](STORE.md) are drafts.
 
 ## Development
 
