@@ -1,7 +1,7 @@
 ﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Imaging;
-using Windows.Storage.FileProperties;
+using Microsoft.UI.Xaml.Media;
+using System.Runtime.InteropServices;
 using Video_Compressor_Pro.Services;
 using Windows.Storage.Pickers;
 using Windows.Storage;
@@ -11,7 +11,6 @@ namespace Video_Compressor_Pro;
 
 public sealed partial class MainPage : Page
 {
-    private Source? source;
     private CancellationTokenSource? active;
     private bool closing;
     private MainWindow window = null!;
@@ -22,6 +21,8 @@ public sealed partial class MainPage : Page
         Method.SelectionChanged += (_, _) =>
         {
             int index = Method.SelectedIndex;
+            Target.IsChecked = index is 1 or 2;
+            if (index is not (1 or 2)) previousMethod = index;
             Rate.Header = Method.SelectedItem;
             Rate.Visibility = index >= 4 ? Visibility.Collapsed : Visibility.Visible;
             Retry.Visibility = index is 0 or >= 4 ? Visibility.Collapsed : Visibility.Visible;
@@ -29,27 +30,37 @@ public sealed partial class MainPage : Page
             Rate.Value = index switch { 0 => 2000, 1 => 25, 2 => 1, _ => 50 };
             UpdateEstimate();
         };
+        Resolution.SelectionChanged += (_, _) =>
+        {
+            Dimensions.IsChecked = Resolution.SelectedIndex > 0;
+            Resolution.Visibility = Visible(Resolution.SelectedIndex > 0);
+        };
         foreach (var control in new[] { Resolution, Frames, Sound })
             control.SelectionChanged += (_, _) => UpdateEstimate();
-        Appearance.SelectionChanged += (_, _) => ApplyTheme();
+
         Loaded += Probe;
+        ActualThemeChanged += (_, _) => RefreshColors();
+        Retry.Click += (_, _) => UpdateEstimate();
+        SetFolder(null);
+        Refresh();
         Rate.ValueChanged += (_, _) => UpdateEstimate();
     }
 
     private Preferences preferences = new();
     private string? statePath;
 
-    private void ApplyTheme()
+    private void ApplyTheme(int theme)
     {
         if (window?.Content is FrameworkElement root)
-            root.RequestedTheme = Appearance.SelectedIndex switch
+            root.RequestedTheme = theme switch
             {
                 1 => ElementTheme.Light, 2 => ElementTheme.Dark, _ => ElementTheme.Default
             };
+        RefreshColors();
     }
 
     private Choices Capture() => new(Method.SelectedIndex, Rate.Value, Resolution.SelectedIndex,
-        Frames.SelectedIndex, Sound.SelectedIndex, Hardware.IsChecked == true, Retry.IsChecked == true,
+        Frames.SelectedIndex, Sound.SelectedIndex, Hardware.IsOn, Retry.IsChecked == true,
         PreferHevc.IsChecked == true);
 
     private void Restore(Choices choices)
@@ -59,75 +70,26 @@ public sealed partial class MainPage : Page
         Resolution.SelectedIndex = choices.Resolution;
         Frames.SelectedIndex = choices.Frames;
         Sound.SelectedIndex = choices.Sound;
-        Hardware.IsChecked = choices.Hardware;
+        Hardware.IsOn = choices.Hardware;
         Retry.IsChecked = choices.Retry;
         PreferHevc.IsChecked = choices.Hevc;
         UpdateEstimate();
     }
 
-    private void RefreshLibrary()
-    {
-        Saved.ItemsSource = preferences.Presets.Select(x => x.Name).ToArray();
-        Recent.ItemsSource = preferences.History.Select(x =>
-            $"{x.When.LocalDateTime:g} · {(x.Hevc ? "HEVC" : "H.264")} · {Summary(x.Output, Savings.Compare(x.Original, x.Output))}").ToArray();
-    }
-
     private void Persist()
     {
         if (statePath == null) return;
-        try
-        {
-            preferences.Save(statePath);
-            Notice.Text = "Local changes saved.";
-        }
-        catch (Exception) { Notice.Text = "Could not save locally. Changes remain in memory."; }
+        try { preferences.Save(statePath); }
+        catch (Exception) { Message("Could not save history. Changes remain in memory."); }
     }
 
-    private void SaveDefaults(object sender, RoutedEventArgs args)
-    {
-        var choices = Capture();
-        if (!choices.Valid()) { Notice.Text = "Check the compression value."; return; }
-        preferences.Defaults = choices;
-        preferences.Theme = Appearance.SelectedIndex;
-        Persist();
-    }
+    private int previousMethod = 5;
 
-    private void AddPreset(object sender, RoutedEventArgs args)
-    {
-        var name = PresetName.Text.Trim();
-        var choices = Capture();
-        if (name.Length == 0 || !choices.Valid() || preferences.Presets.Count >= 20 ||
-            preferences.Presets.Any(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
-        {
-            Notice.Text = "Use valid settings and a unique preset name (up to 20 presets).";
-            return;
-        }
-        preferences.Presets.Add(new(name, choices));
-        RefreshLibrary();
-        Saved.SelectedIndex = preferences.Presets.Count - 1;
-        PresetName.Text = "";
-        Persist();
-    }
+    private void ToggleTarget(object sender, RoutedEventArgs args) =>
+        Method.SelectedIndex = Target.IsChecked == true ? 1 : previousMethod;
 
-    private void ApplyPreset(object sender, RoutedEventArgs args)
-    {
-        if (Saved.SelectedIndex >= 0) Restore(preferences.Presets[Saved.SelectedIndex].Options);
-    }
-
-    private void RemovePreset(object sender, RoutedEventArgs args)
-    {
-        if (Saved.SelectedIndex < 0) return;
-        preferences.Presets.RemoveAt(Saved.SelectedIndex);
-        RefreshLibrary();
-        Persist();
-    }
-
-    private void ClearHistory(object sender, RoutedEventArgs args)
-    {
-        preferences.History.Clear();
-        RefreshLibrary();
-        Persist();
-    }
+    private void ToggleDimensions(object sender, RoutedEventArgs args) =>
+        Resolution.SelectedIndex = Dimensions.IsChecked == true ? 2 : 0;
 
     private bool hevcAvailable;
 
@@ -136,20 +98,27 @@ public sealed partial class MainPage : Page
         Loaded -= Probe;
         try
         {
-            var directory = Directory.CreateDirectory(Path.Combine(ApplicationData.Current.LocalFolder.Path, "Preferences"));
+            string root;
+            try { root = ApplicationData.Current.LocalFolder.Path; }
+            catch (Exception)
+            {
+                root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoCompressorPro");
+            }
+            var directory = Directory.CreateDirectory(Path.Combine(root, "Preferences"));
             var file = Path.Combine(directory.FullName, "state-v1.json");
-            preferences = Preferences.Load(file);
+            preferences = File.Exists(file) ? Preferences.Load(file) : new Preferences { Theme = 2 };
             statePath = file;
-            Appearance.SelectedIndex = preferences.Theme;
-            ApplyTheme();
+            ApplyTheme(preferences.Theme);
+            SetFolder(null);
             Restore(preferences.Defaults);
-            RefreshLibrary();
         }
         catch (Exception)
         {
             statePath = null;
-            Notice.Text = "Local settings unavailable. Changes will last only for this session.";
+            ApplyTheme(2);
+            Message("Local settings unavailable. Changes will last only for this session.");
         }
+        Refresh();
         hevcAvailable = await EncodingOptions.SupportsHevc();
         PreferHevc.IsEnabled = hevcAvailable;
         CodecNote.Text = hevcAvailable
@@ -157,15 +126,17 @@ public sealed partial class MainPage : Page
             : "HEVC encoder and decoder not confirmed. Using H.264.";
     }
 
-    private static string Bitrate(uint bits) => bits > 0 ? $"{bits / 1000d:N1} kbps" : "rate unavailable";
-    private static string Codec(string? subtype) => string.IsNullOrWhiteSpace(subtype) ? "codec unavailable" : subtype;
-    private static string Size(long bytes) => bytes > 0 ? $"{bytes:N0} bytes" : "size unavailable";
+    internal static string Size(decimal bytes) => bytes switch
+    {
+        >= 1_000_000_000 => $"{bytes / 1_000_000_000:0.##} GB",
+        >= 1_000_000 => $"{bytes / 1_000_000:0.##} MB",
+        >= 1000 => $"{bytes / 1000:0.##} KB",
+        _ => $"{bytes:0} B"
+    };
 
     private static string Summary(long bytes, Savings? savings) =>
-        Size(bytes) + (savings is not { } delta ? " · savings unavailable" :
-            $" · {Math.Abs(delta.Bytes):N0} bytes ({Math.Abs(delta.Percent):N1}%) {(delta.Bytes < 0 ? "larger" : "saved")}");
+        Size(bytes) + (savings is not { } d ? "" : $" · {Math.Abs(d.Percent):0.#}% {(d.Bytes < 0 ? "larger" : "saved")}");
 
-    private Plan? SelectedPlan() => source == null ? null : PlanFor(source);
     private EncodingOptions OptionsFor(Source item) => new(
         Resolution.SelectedIndex switch { 1 => 480u, 2 => 720u, 3 => 1080u, 4 => 2160u, _ => 0u },
         Frames.SelectedIndex switch { 1 => 24u, 2 => 30u, 3 => 60u, _ => 0u },
@@ -183,58 +154,6 @@ public sealed partial class MainPage : Page
         return plan == null ? null : plan with { Options = options };
     }
 
-    private void UpdateEstimate()
-    {
-        Warnings.Text = Prediction.Text = "";
-        if (source == null) return;
-        var plan = SelectedPlan();
-        var options = OptionsFor(source);
-        var (width, height) = options.Fit(source.Video.Width, source.Video.Height);
-        var estimate = plan == null ? null : Estimate.Calculate(source.Duration, source.Bytes, plan.Rate,
-            source.HasAudio, source.Video.Bitrate, width, height, options.Limit(source.Fps), options.Audio);
-        Start.IsEnabled = Open.IsEnabled && (plan != null || inputs.Any(item => PlanFor(item) != null));
-        if (estimate == null || plan == null)
-        {
-            Prediction.Text = "Invalid value or too little space for audio, MP4 overhead and video.";
-            return;
-        }
-        var expected = estimate.Bytes + plan.Reserve;
-        Prediction.Text = (plan.Target > 0 ? $"Approximate target {Size(plan.Target)} · {plan.Rate:N0} kbps video\n" : $"{plan.Rate:N0} kbps video\n") +
-            $"Original {Size(source.Bytes)} → Estimated output · " + Summary(expected, Savings.Compare(source.Bytes, expected)) +
-            $"\n{width} × {height} · {options.Limit(source.Fps):0.##} fps · {options.Audio / 1000} kbps audio\nBased on requested rates. Encoder variation and MP4 overhead can change the result.";
-        var messages = new List<string>();
-        if (plan.Target > 0 && source.Bytes > 0 && source.Bytes <= plan.Target)
-            messages.Add("The original already fits this target. Re-encoding may reduce quality.");
-        if (source.Bytes > 0 && expected >= source.Bytes) messages.Add("The output may be as large as the source or larger.");
-        if (estimate.Excessive) messages.Add("This bitrate may cause visible quality loss.");
-        if (estimate.LowSourceRate) messages.Add("The source rate is low for its resolution and frame rate. It may already be heavily compressed.");
-        Warnings.Text = string.Join("\n", messages);
-    }
-
-    private async Task DisplayAsync(Source item)
-    {
-        var video = item.Video;
-        var audio = item.Audio is { } a ? $"{Codec(a.Subtype)} · {Bitrate(a.Bitrate)}" : "No audio detected";
-        var fps = item.Fps > 0 ? $"{item.Fps:0.###} fps" : "frame rate unavailable";
-        Details.Text = $"{item.File.Name} · {Size(item.Bytes)} · {item.Duration:g}\n" +
-            $"{video.Width} × {video.Height} stored · Orientation: {item.Orientation} · {fps}\n" +
-            $"Video: {Codec(video.Subtype)} · {Bitrate(video.Bitrate)}\nAudio: {audio}";
-        UpdateEstimate();
-        try
-        {
-            using var thumbnail = await item.ThumbnailAsync();
-            if (thumbnail?.Type == ThumbnailType.Image)
-            {
-                var bitmap = new BitmapImage { DecodePixelWidth = 240 };
-                await bitmap.SetSourceAsync(thumbnail);
-                Preview.Source = bitmap;
-                return;
-            }
-        }
-        catch (Exception) { /* Preview failure does not invalidate the video. */ }
-        Status.Text = "Preview unavailable.";
-    }
-
     internal void Attach(MainWindow owner)
     {
         window = owner;
@@ -247,183 +166,506 @@ public sealed partial class MainPage : Page
         };
     }
 
-    private void Prepare(object picker)
+    private readonly List<VideoRow> queue = [];
+    private readonly List<VideoRow> finished = [];
+    private Batch? batch;
+    private StorageFolder? destination;
+    private StorageFolder? lastFolder;
+    private bool inspectingFinished, busy;
+    private bool Running => batch != null;
+    private static Visibility Visible(bool yes) => yes ? Visibility.Visible : Visibility.Collapsed;
+
+    private void ResizeList(object sender, SizeChangedEventArgs args) =>
+        ColumnHeaders.Visibility = Visible(args.NewSize.Width >= VideoRow.ColumnThreshold);
+
+    private void ResizeLayout(object sender, SizeChangedEventArgs args)
     {
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(window));
-        LockInputs();
+        var width = args.NewSize.Width;
+        bool narrow = width < 790;
+        bool compact = width < 735;
+        var column = narrow ? 0 : 1;
+        Grid.SetColumn(Panel, column);
+        Grid.SetRow(Panel, column == 0 ? 1 : 0);
+        Grid.SetColumnSpan(Left, narrow ? 2 : 1);
+        Grid.SetColumnSpan(Panel, narrow ? 2 : 1);
+        RightWidth.Width = new GridLength(narrow ? 0 : Math.Clamp(width * 0.30, 352, 400));
+        Lower.Height = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        Workspace.RowSpacing = narrow ? 10 : 0;
+        Grid.SetColumn(Tabs, compact ? 0 : 1);
+        Grid.SetRow(Tabs, compact ? 1 : 0);
+        Grid.SetColumnSpan(Tabs, compact ? 3 : 1);
+        AddText.Visibility = FolderText.Visibility = Visible(width >= 990);
+        Heading.FontSize = width < 470 ? 16 : 22;
+        Actions.Spacing = width < 470 ? 4 : 8;
+        Header.ColumnSpacing = width < 470 ? 4 : 22;
+        Layout.Padding = width < 550 ? new Thickness(10) : new Thickness(20, 6, 20, 20);
+        Panel.Padding = width < 550 ? new Thickness(10) : new Thickness(18);
     }
 
-    private void LockInputs()
+    private void RefreshColors()
     {
-        Library.IsEnabled = Advanced.IsEnabled = Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Start.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = false;
-        Bar.Value = Overall.Value = 0;
-        Status.Text = "";
+        if (QueueTab == null || Method == null) return;
+        void Color(Control control, bool chosen)
+        {
+            control.Foreground = chosen ? Heading.Foreground : TotalLabel.Foreground;
+            control.FontWeight = chosen ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        }
+        Color(QueueTab, !inspectingFinished);
+        Color(FinishedTab, inspectingFinished);
+        var titles = new[] { GoodTitle, BetterTitle, BestTitle };
+        for (int i = 0; i < titles.Length; i++)
+        {
+            if (Method.SelectedIndex == i + 4)
+                titles[i].Foreground = Heading.Foreground;
+            else titles[i].ClearValue(TextBlock.ForegroundProperty);
+        }
+    }
+
+    private void QualityClick(object sender, RoutedEventArgs args)
+    {
+        Method.SelectedIndex = int.Parse((string)((Button)sender).Tag);
+        UpdateEstimate();
+    }
+
+    private async void SettingsClick(object sender, RoutedEventArgs args)
+    {
+        if (busy) return;
+        SettingsButton.IsEnabled = false;
+        try
+        {
+            var dialog = new SettingsDialog(window, preferences, Capture(), statePath, ApplyTheme);
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            {
+                if (preferences.DefaultFolder != dialog.Draft.DefaultFolder) destination = null;
+                preferences = dialog.Draft;
+                SetFolder(destination);
+                Restore(dialog.Selection);
+                Message(statePath == null ? "Settings applied for this session only." : "");
+            }
+        }
+        catch (Exception) { Message("Could not open or apply settings."); }
+        finally
+        {
+            ApplyTheme(preferences.Theme);
+            SettingsButton.IsEnabled = !busy;
+            Refresh();
+        }
+    }
+
+    private void ShowQueue(object sender, RoutedEventArgs args) { inspectingFinished = false; Refresh(); }
+    private void ShowFinished(object sender, RoutedEventArgs args) { inspectingFinished = true; Refresh(); }
+
+    private void ClearRows(object sender, RoutedEventArgs args)
+    {
+        if (busy) return;
+        (inspectingFinished ? finished : queue).Clear();
+        Message("");
+        Refresh();
+    }
+
+    private void Message(string message)
+    {
+        Status.Text = message;
+        Status.Visibility = Visible(message.Length > 0);
+    }
+
+    private void Refresh()
+    {
+        bool done = inspectingFinished && !Running;
+        bool configure = !done && !Running;
+        var rows = inspectingFinished ? finished : queue;
+        QueueTab.Content = queue.Count == 0 && finished.Count == 0 ? "Queue" : $"Queue ({queue.Count})";
+        FinishedTab.Content = $"Finished ({finished.Count})";
+        QueueLine.Visibility = Visible(!inspectingFinished);
+        FinishedLine.Visibility = Visible(inspectingFinished);
+        RefreshColors();
+        Empty.Visibility = Visible(!inspectingFinished && rows.Count == 0);
+        NoResults.Visibility = Visible(inspectingFinished && rows.Count == 0);
+        Cards.Visibility = ListFooter.Visibility = Visible(rows.Count > 0);
+        Left.VerticalAlignment = rows.Count > 0 ? VerticalAlignment.Top : VerticalAlignment.Stretch;
+        if (Cards.Items.Count != rows.Count || rows.Where((row, i) => !ReferenceEquals(Cards.Items[i], row)).Any())
+        {
+            Cards.Items.Clear();
+            foreach (var row in rows) Cards.Items.Add(row);
+        }
+        CountText.Text = inspectingFinished ? $"{rows.Count} compressed" :
+            $"{rows.Count} video{(rows.Count == 1 ? "" : "s")} · {Size(rows.Sum(x => (decimal)x.Item.Bytes))} total";
+        Open.IsEnabled = Empty.IsHitTestVisible = ClearList.IsEnabled = BrowseButton.IsEnabled = !busy;
+        Setup.Visibility = Visible(configure);
+        Setup.IsHitTestVisible = SettingsButton.IsEnabled = !busy;
+        EmptyActions.IsHitTestVisible = !busy;
+        Destination.Visibility = Visible(configure);
+        Start.Visibility = Visible(configure && !busy);
+        Stop.Visibility = Visible(active != null);
+        Pause.Visibility = Visible(Running && queue.Count > 1);
+        Activity.Visibility = Visible(Running);
+        DoneTitle.Visibility = Visible(done && finished.Count > 0);
+        ShowOutput.Visibility = Visible(done && finished.Count > 0);
+        More.Visibility = Visible(done);
+        More.IsEnabled = !busy;
+        Warnings.Visibility = Visibility.Collapsed;
+        if (Running) RunningTotals();
+        else if (done) MeasuredTotals(finished, "Total saved");
+        else UpdateEstimate();
+    }
+
+    private static long? Predict(Source source, Plan? plan, out Estimate? estimate)
+    {
+        estimate = null;
+        if (plan?.Options is not { } options) return null;
+        var (width, height) = options.Fit(source.Video.Width, source.Video.Height);
+        estimate = Estimate.Calculate(source.Duration, source.Bytes, plan.Rate, source.HasAudio,
+            source.Video.Bitrate, width, height, options.Limit(source.Fps), options.Audio);
+        return estimate?.Bytes + plan.Reserve;
+    }
+
+    private void UpdateEstimate()
+    {
+        if (Running || inspectingFinished || Start == null) return;
+        BestRing.Visibility = Visible(Method.SelectedIndex == 6);
+        BetterRing.Visibility = Visible(Method.SelectedIndex == 5);
+        GoodRing.Visibility = Visible(Method.SelectedIndex == 4);
+        RefreshColors();
+        SettingsNote.Text = Method.SelectedIndex < 4
+            ? $"Advanced settings · {Rate.Value:0.###} {Method.SelectedIndex switch { 0 => "kbps", 1 => "MB", 2 => "GB", _ => "%" }}"
+            : "Advanced settings";
+        decimal original = 0, expected = 0;
+        var presetTotals = new decimal[3];
+        int valid = 0;
+        bool excessive = false, low = false, fits = false, larger = false;
+        foreach (var row in queue)
+        {
+            var opts = OptionsFor(row.Item);
+            var (width, height) = opts.Fit(row.Item.Video.Width, row.Item.Video.Height);
+            for (int i = 0; i < 3; i++)
+            {
+                var preset = Plan.Preset((Mode)(4 + i), width, height, opts.Limit(row.Item.Fps), row.Item.Video.Bitrate);
+                if (preset != null)
+                    presetTotals[i] += Predict(row.Item, preset with { Options = opts }, out _) ?? 0;
+            }
+            var plan = PlanFor(row.Item);
+            var bytes = Predict(row.Item, plan, out var estimate);
+            row.Ready(bytes, false);
+            if (bytes == null || estimate == null) continue;
+            valid++;
+            original += row.Item.Bytes;
+            expected += bytes.Value;
+            excessive |= estimate.Excessive;
+            low |= estimate.LowSourceRate;
+            larger |= bytes >= row.Item.Bytes;
+            fits |= plan!.Target > 0 && plan.Target >= row.Item.Bytes;
+        }
+        decimal totalSource = queue.Sum(row => (decimal)row.Item.Bytes);
+        string Hint(int i, string fallback) => totalSource <= 0 || presetTotals[i] <= 0 || presetTotals[i] >= totalSource
+            ? fallback : $"Saves ~{(totalSource - presetTotals[i]) * 100 / totalSource:0}%";
+        GoodHint.Text = Hint(0, "Smaller file");
+        BetterHint.Text = Hint(1, "Everyday use");
+        BestHint.Text = Hint(2, "More detail");
+        Start.IsEnabled = !busy && valid > 0;
+        Start.Content = queue.Count == 0 ? "Start compressing" : $"Start compressing {queue.Count} video{(queue.Count == 1 ? "" : "s")}";
+        TotalLabel.Text = queue.Count == 0 ? "Total saving" : "Estimated total saving";
+        Increase.Visibility = Visible(original > 0 && expected > original);
+        TotalValue.Visibility = Visible(original > 0 && expected <= original);
+        Increase.Text = TotalValue.Text = original == 0 ? "" : $"{Math.Abs(original - expected) * 100 / original:0.#}%{(expected > original ? " larger" : "")}";
+        TotalDetail.Text = valid == 0 ? (queue.Count == 0 ? "Add videos to see your estimate" : "No valid estimates") :
+            $"{Size(original)} → about {Size(expected)} · {valid} video{(valid == 1 ? "" : "s")}";
+        var warnings = new List<string>();
+        if (valid < queue.Count) warnings.Add($"{queue.Count - valid} invalid targets will be skipped.");
+        if (fits) warnings.Add("Some originals already fit.");
+        if (larger) warnings.Add("Some outputs may be larger.");
+        if (low) warnings.Add("Some sources may already be heavily compressed.");
+        if (excessive) warnings.Add("Low bitrate may reduce quality.");
+        Warnings.Text = string.Join(" ", warnings);
+        Warnings.Visibility = Visible(warnings.Count > 0);
+    }
+
+    private void MeasuredTotals(IEnumerable<VideoRow> items, string label)
+    {
+        decimal before = 0, after = 0;
+        int count = 0;
+        foreach (var row in items)
+        {
+            if (row.Result == null) continue;
+            before += row.Item.Bytes;
+            after += row.Result.Bytes;
+            count++;
+        }
+        TotalLabel.Text = after > before ? "Total increase" : label;
+        Increase.Visibility = Visible(after > before);
+        TotalValue.Visibility = Visible(after <= before);
+        Increase.Text = TotalValue.Text = Size(Math.Abs(before - after));
+        TotalDetail.Text = before == 0 ? "No completed videos" :
+            $"{Size(before)} → {Size(after)} · {Math.Abs(before - after) * 100 / before:0.#}% {(after > before ? "larger" : "smaller")}";
+        if (!inspectingFinished) CountText.Text = $"{count} of {queue.Count} done";
+    }
+
+    private void RunningTotals() => MeasuredTotals(queue, "Saved so far");
+
+
+    [DllImport("shell32.dll")]
+    private static extern int SHGetKnownFolderPath(in Guid id, uint flags, IntPtr token, out IntPtr path);
+
+    private static string Downloads()
+    {
+        var id = new Guid("374DE290-123F-4565-9164-39C4925E467B");
+        int result = SHGetKnownFolderPath(in id, 0, IntPtr.Zero, out var path);
+        try { return result == 0 ? Marshal.PtrToStringUni(path)! : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"); }
+        finally { Marshal.FreeCoTaskMem(path); }
+    }
+
+    private void SetFolder(StorageFolder? folder)
+    {
+        destination = folder;
+        FolderPath.Text = folder?.Path ?? preferences.DefaultFolder ?? Path.Combine(Downloads(), "Compressed");
+        ToolTipService.SetToolTip(FolderPath, FolderPath.Text);
+    }
+
+    private async Task<StorageFolder> ResolveFolder()
+    {
+        if (destination != null) return destination;
+        if (preferences.DefaultFolder is { } path) return await StorageFolder.GetFolderFromPathAsync(path);
+        var root = await StorageFolder.GetFolderFromPathAsync(Downloads());
+        return await root.CreateFolderAsync("Compressed", CreationCollisionOption.OpenIfExists);
+    }
+
+    private async void LaunchFolder(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            var folder = inspectingFinished && lastFolder != null ? lastFolder : await ResolveFolder();
+            if (!await Windows.System.Launcher.LaunchFolderAsync(folder)) Message("Could not open output folder.");
+        }
+        catch (Exception) { Message("Output folder unavailable. Choose another location with Browse."); }
+    }
+
+    private void InitializePicker(object picker) =>
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(window));
+
+    private async Task PickDirectory(bool import)
+    {
+        if (busy) return;
+        busy = true;
+        Refresh();
+        try
+        {
+            var picker = new FolderPicker();
+            picker.FileTypeFilter.Add("*");
+            InitializePicker(picker);
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder == null) return;
+            if (import) await Import(new IStorageItem[] { folder });
+            else { SetFolder(folder); Message(""); }
+        }
+        catch (Exception) { Message("Cannot access this folder."); }
+        finally { Finish(); }
+    }
+
+    private async void Browse(object sender, RoutedEventArgs args) => await PickDirectory(false);
+    private async void ChooseFolder(object sender, RoutedEventArgs args) => await PickDirectory(true);
+    private static readonly string[] Formats = [".mp4", ".mov", ".m4v", ".avi", ".wmv", ".mkv", ".webm"];
+
+    private void PickFromIcon(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs args) =>
+        Choose(sender, new RoutedEventArgs());
+
+    private async void Choose(object sender, RoutedEventArgs args)
+    {
+        if (busy) return;
+        busy = true;
+        Refresh();
+        try
+        {
+            var picker = new FileOpenPicker();
+            foreach (var ext in Formats) picker.FileTypeFilter.Add(ext);
+            InitializePicker(picker);
+            await Import(await picker.PickMultipleFilesAsync());
+        }
+        catch (Exception) { Message("Could not open the picker or video."); }
+        finally { Finish(); }
+    }
+
+    private void DragFiles(object sender, DragEventArgs args)
+    {
+        args.AcceptedOperation = !busy && args.DataView.Contains(StandardDataFormats.StorageItems)
+            ? DataPackageOperation.Copy : DataPackageOperation.None;
+    }
+
+    private async void DropFiles(object sender, DragEventArgs args)
+    {
+        if (busy || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        var deferral = args.GetDeferral();
+        busy = true;
+        try { await Import(await args.DataView.GetStorageItemsAsync()); }
+        catch (Exception) { Message("Could not read the dropped items."); }
+        finally { deferral.Complete(); Finish(); }
+    }
+
+    private async Task Import(IReadOnlyList<IStorageItem> items)
+    {
+        if (items.Count == 0) return;
+        var job = active = new CancellationTokenSource();
+        inspectingFinished = false;
+        Refresh();
+        var known = new HashSet<string>(queue.Select(x => x.Item.File.Path), StringComparer.OrdinalIgnoreCase);
+        int skipped = 0, added = 0;
+        async Task Add(StorageFile file)
+        {
+            if (!known.Add(file.Path)) { skipped++; return; }
+            try
+            {
+                var source = await Source.ReadAsync(file, job.Token);
+                queue.Add(new VideoRow(source));
+                added++;
+                if (added % 8 == 0) Message($"Reading videos… {added} added");
+            }
+            catch (Exception) when (!job.IsCancellationRequested) { skipped++; }
+        }
+        Message("Reading videos…");
+        try
+        {
+            foreach (var item in items)
+            {
+                job.Token.ThrowIfCancellationRequested();
+                if (item is StorageFile file) await Add(file);
+                else if (item is StorageFolder folder)
+                {
+                    foreach (var entry in await folder.GetFilesAsync().AsTask(job.Token))
+                    {
+                        job.Token.ThrowIfCancellationRequested();
+                        if (Formats.Contains(entry.FileType, StringComparer.OrdinalIgnoreCase)) await Add(entry);
+                    }
+                }
+            }
+            Message(skipped > 0 ? $"{added} added · {skipped} duplicate or unreadable" :
+                added == 0 ? "No supported videos in this folder." : "");
+        }
+        catch (Exception) when (job.IsCancellationRequested) { Message("Import cancelled."); }
+    }
+
+    private readonly System.Diagnostics.Stopwatch elapsed = new();
+
+    private void ReportOverall()
+    {
+        double progress = Overall.Value;
+        Percent.Text = $"Overall {progress:0}%";
+        if (progress is < 3 or >= 99 || elapsed.Elapsed.TotalSeconds < 3) return;
+        var left = TimeSpan.FromSeconds(elapsed.Elapsed.TotalSeconds * (100 - progress) / progress);
+        Percent.Text += $" · about {(int)left.TotalMinutes:00}:{left.Seconds:00} left";
+    }
+
+    private void TogglePause(object sender, RoutedEventArgs args)
+    {
+        batch?.Toggle();
+        Pause.Content = batch?.PauseRequested == true ? "Resume queue" : "Pause after current";
     }
 
     private void Finish()
     {
         active?.Dispose();
         active = null;
-        Stop.IsEnabled = false;
-        Library.IsEnabled = Advanced.IsEnabled = Method.IsEnabled = Retry.IsEnabled = Open.IsEnabled = Rate.IsEnabled = Hardware.IsEnabled = true;
-        Start.IsEnabled = inputs.Any(item => PlanFor(item) != null);
-        if (closing) window.Close();
-    }
-
-    private async void Choose(object sender, RoutedEventArgs args)
-    {
-        try
-        {
-            var picker = new FileOpenPicker();
-            foreach (var ext in new[] { ".mp4", ".mov", ".m4v", ".avi", ".wmv", ".mkv", ".webm" })
-                picker.FileTypeFilter.Add(ext);
-            Prepare(picker);
-            await Import(await picker.PickMultipleFilesAsync());
-        }
-        catch (Exception) { Status.Text = "Could not open the picker or video."; }
-        finally { Finish(); }
-    }
-
-    private void DragFiles(object sender, DragEventArgs args)
-    {
-        args.AcceptedOperation = Open.IsEnabled && args.DataView.Contains(StandardDataFormats.StorageItems)
-            ? DataPackageOperation.Copy : DataPackageOperation.None;
-    }
-
-    private async void DropFiles(object sender, DragEventArgs args)
-    {
-        if (!Open.IsEnabled || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
-        var deferral = args.GetDeferral();
-        LockInputs();
-        try
-        {
-            var items = await args.DataView.GetStorageItemsAsync();
-            await Import(items.OfType<StorageFile>());
-        }
-        catch (Exception) { Status.Text = "Cannot read the dropped file."; }
-        finally { deferral.Complete(); Finish(); }
-    }
-
-    private readonly List<Source> inputs = [];
-    private Batch? batch;
-
-    private async Task Import(IEnumerable<StorageFile> files)
-    {
-        var selection = files.ToArray();
-        if (selection.Length == 0) return;
-        inputs.Clear();
-        Results.Items.Clear();
-        source = null;
-        Preview.Source = null;
-        Actual.Text = "";
-        UpdateEstimate();
-        var job = active = new CancellationTokenSource();
+        busy = false;
         Stop.IsEnabled = true;
-        foreach (var file in selection)
-        {
-            Details.Text = $"Reading {file.Name}…";
-            try { inputs.Add(await Source.ReadAsync(file, job.Token)); }
-            catch (Exception) when (!job.IsCancellationRequested)
-            {
-                Results.Items.Add($"{file.Name} · unsupported or inaccessible");
-            }
-            catch (Exception) { break; }
-            if (job.IsCancellationRequested) break;
-        }
-        source = inputs.FirstOrDefault();
-        Details.Text = "No readable video selected.";
-        if (source != null) await DisplayAsync(source);
-        DropHint.Text = $"{inputs.Count} ready · preview shows the first video";
-        if (job.IsCancellationRequested) Status.Text = "Import stopped.";
-    }
-
-    private void TogglePause(object sender, RoutedEventArgs args)
-    {
-        batch?.Toggle();
-        Pause.Content = batch?.PauseRequested == true ? "Resume" : "Pause after current";
-    }
-
-    private async void Encode(object sender, RoutedEventArgs args)
-    {
-        if (active != null || inputs.Count == 0) return;
-        try
-        {
-            var picker = new FolderPicker();
-            picker.FileTypeFilter.Add("*");
-            Prepare(picker);
-            var folder = await picker.PickSingleFolderAsync();
-            if (folder == null) return;
-            Actual.Text = "";
-            Results.Items.Clear();
-            var job = active = new CancellationTokenSource();
-            batch = new Batch();
-            Pause.IsEnabled = inputs.Count > 1;
-            Stop.IsEnabled = true;
-            Overall.Value = 0;
-            int current = -1;
-            var failed = await batch.RunAsync(inputs.Count, async i =>
-            {
-                current = i;
-                Bar.Value = 0;
-                var item = inputs[i];
-                Status.Text = $"{i + 1} of {inputs.Count} · {item.File.Name}";
-                var plan = PlanFor(item) ?? throw new ArgumentOutOfRangeException();
-                int lastPercent = -1;
-                var progress = new Progress<double>(value =>
-                {
-                    if (active != job || current != i || !double.IsFinite(value)) return;
-                    var percent = (int)Math.Clamp(value, 0, 100);
-                    if (percent == lastPercent && value >= 0) return;
-                    lastPercent = percent;
-                    if (value < 0) Status.Text = "Over target. Retrying once from the original…";
-                    Bar.Value = percent;
-                    Overall.Value = Math.Max(Overall.Value, (i * 100 + Bar.Value) / inputs.Count);
-                });
-                var output = await Compression.RunAsync(item, folder, plan, Hardware.IsChecked == true, progress, job.Token);
-                Bar.Value = 100;
-                Actual.Text = $"{item.File.Name} · Original {Size(item.Bytes)} → Measured output at {output.Used.Rate:N0} kbps requested · " +
-                    Summary(output.Bytes, Savings.Compare(item.Bytes, output.Bytes));
-                if (plan.Target > 0)
-                    Actual.Text += $"\nTarget deviation {plan.Deviation(output.Bytes):+0.00;-0.00;0}%";
-                var codec = output.Used.Options?.Hevc == true ? "HEVC" : plan.Options?.Hevc == true ? "H.264 fallback" : "H.264";
-                if (item.Bytes > 0)
-                {
-                    preferences.Record(new(DateTimeOffset.Now, item.Bytes, output.Bytes, output.Used.Options?.Hevc == true));
-                    Persist();
-                }
-                var variance = plan.Target > 0 ? $" · {plan.Deviation(output.Bytes):+0.00;-0.00;0}% vs target" : "";
-                Results.Items.Add($"{output.File.Name} · {codec} · {Summary(output.Bytes, Savings.Compare(item.Bytes, output.Bytes))}{variance}");
-            }, (i, error) =>
-            {
-                current = -1;
-                Overall.Value = (i + 1) * 100d / inputs.Count;
-                if (error == null) return;
-                var reason = error switch
-                {
-                    ArgumentOutOfRangeException => "Invalid settings or insufficient target budget",
-                    NotSupportedException => "Unsupported codec or settings",
-                    _ => "Check input, disk space and permissions"
-                };
-                Results.Items.Add($"{inputs[i].File.Name} · Failed · {reason}");
-            }, () => Status.Text = "Paused. Resume to process remaining videos.", job.Token);
-            Status.Text = $"{inputs.Count - failed} saved · {failed} failed · {folder.Path}";
-        }
-        catch (Exception) when (active?.IsCancellationRequested == true) { Status.Text = "Cancelled. Completed outputs kept."; }
-        catch (Exception) { Status.Text = "Could not finish. Check destination permissions and disk space."; }
-        finally
-        {
-            RefreshLibrary();
-            batch = null;
-            Pause.IsEnabled = false;
-            Pause.Content = "Pause after current";
-            Finish();
-        }
+        Pause.Content = "Pause after current";
+        Refresh();
+        if (closing) window.Close();
     }
 
     private void Cancel(object? sender = null, RoutedEventArgs? args = null)
     {
         Stop.IsEnabled = false;
-        Status.Text = "Cancelling…";
+        Message("Cancelling…");
         active?.Cancel();
+    }
+
+    private async void Encode(object sender, RoutedEventArgs args)
+    {
+        if (busy || queue.Count == 0) return;
+        busy = true;
+        inspectingFinished = false;
+        var job = active = new CancellationTokenSource();
+        batch = new Batch();
+        int index = -1;
+        Overall.Value = 0;
+        Percent.Text = "Overall 0%";
+        Stage.Text = "Preparing…";
+        Message("");
+        foreach (var row in queue)
+        {
+            row.Failure = null;
+            row.Ready(row.Expected, true);
+        }
+        Refresh();
+        try
+        {
+            var folder = await ResolveFolder();
+            elapsed.Restart();
+            int failures = await batch.RunAsync(queue.Count, async i =>
+            {
+                elapsed.Start();
+                index = i;
+                var row = queue[i];
+                var item = row.Item;
+                Stage.Text = $"Compressing {i + 1} of {queue.Count}";
+                if (!inspectingFinished) Cards.ScrollIntoView(row);
+                row.Report(0);
+                var plan = PlanFor(item) ?? throw new ArgumentOutOfRangeException();
+                int last = -1;
+                var progress = new Progress<double>(value =>
+                {
+                    if (active != job || index != i || !double.IsFinite(value)) return;
+                    int percent = (int)Math.Clamp(value, 0, 100);
+                    if (last == percent && value >= 0) return;
+                    last = percent;
+                    if (value < 0) Stage.Text = $"Retrying {i + 1} of {queue.Count}";
+                    row.Report(percent);
+                    Overall.Value = Math.Max(Overall.Value, (i * 100 + percent) / (double)queue.Count);
+                    ReportOverall();
+                });
+                var output = await Compression.RunAsync(item, folder, plan, Hardware.IsOn, progress, job.Token);
+                var codec = output.Used.Options?.Hevc == true ? "HEVC" : plan.Options?.Hevc == true ? "H.264 fallback" : "H.264";
+                var deviation = plan.Target > 0 ? $" · {plan.Deviation(output.Bytes):+0.00;-0.00;0}% vs target" : "";
+                row.Complete(output, codec, deviation);
+                finished.Add(row);
+                lastFolder = folder;
+                FinishedTab.Content = $"Finished ({finished.Count})";
+                if (inspectingFinished) Cards.Items.Add(row);
+                if (preferences.RememberHistory && item.Bytes > 0)
+                {
+                    preferences.Record(new(DateTimeOffset.Now, item.Bytes, output.Bytes, output.Used.Options?.Hevc == true, output.File.Name));
+                    Persist();
+                }
+            }, (i, error) =>
+            {
+                index = -1;
+                Overall.Value = (i + 1) * 100d / queue.Count;
+                ReportOverall();
+                if (error != null)
+                {
+                    var row = queue[i];
+                    row.Failure = error switch
+                    {
+                        ArgumentOutOfRangeException => "Check target or bitrate",
+                        NotSupportedException => "Unsupported codec or profile",
+                        _ => "Check the input, free space and folder access"
+                    };
+                    row.Ready(row.Expected, false);
+                }
+                RunningTotals();
+            }, () => { elapsed.Stop(); Stage.Text = "Queue paused"; }, job.Token);
+            Message(failures == 0 ? "" : $"{failures} failed. Change settings or reimport to retry.");
+            inspectingFinished = failures == 0;
+        }
+        catch (Exception) when (job.IsCancellationRequested)
+        {
+            Message("Cancelled. Completed videos are in Finished.");
+            inspectingFinished = false;
+        }
+        catch (Exception) { Message("Unable to finish. Check the destination and available space."); }
+        finally
+        {
+            elapsed.Stop();
+            queue.RemoveAll(x => x.Result != null);
+            batch = null;
+            Finish();
+        }
     }
 }

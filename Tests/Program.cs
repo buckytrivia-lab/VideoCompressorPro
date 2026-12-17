@@ -11,6 +11,26 @@ var manifest = XDocument.Load(Path.Combine(app, "Package.appxmanifest"));
 var project = XDocument.Load(Path.Combine(app, "Video Compressor Pro.csproj"));
 var tests = new (string Name, Action Run)[]
 {
+    ("History stores output names only and respects recording preference", () =>
+    {
+        var dir = Directory.CreateTempSubdirectory("vcp-history-");
+        try
+        {
+            var path = Path.Combine(dir.FullName, "history.json");
+            File.WriteAllText(path, """{"History":[{"When":"2026-12-17T00:00:00Z","Original":100,"Output":80,"Hevc":false}]}""");
+            var state = Preferences.Load(path);
+            Require(state.RememberHistory && state.History.Single().FileName == null, "legacy history");
+            const string name = "Trip compressed (2).mp4";
+            state.Record(new(DateTimeOffset.UtcNow, 80, 45, false, Path.Combine(dir.FullName, name)));
+            state.RememberHistory = false;
+            state.Save(path);
+            var saved = Preferences.Load(path);
+            saved.Record(new(DateTimeOffset.UtcNow, 90, 60, true, "ignored.mp4"));
+            Require(!saved.RememberHistory && saved.History.Count == 2 && saved.History[0].FileName == name,
+                "filename and opt-out");
+        }
+        finally { dir.Delete(true); }
+    }),
     ("Preferences, custom presets, history and corruption handling", () =>
     {
         var dir = Directory.CreateTempSubdirectory("vcp-state-");
@@ -19,12 +39,13 @@ var tests = new (string Name, Action Run)[]
             var path = Path.Combine(dir.FullName, "state.json");
             var state = Preferences.Load(path);
             state.Theme = 2;
+            state.DefaultFolder = dir.FullName;
             state.Defaults = new Choices(2, 0.125, 3, 2, 1, false, true, true);
             state.Presets.Add(new("Travel", state.Defaults));
             for (int i = 1; i <= 55; i++) state.Record(new(DateTimeOffset.UnixEpoch, 100, i, false));
             state.Save(path);
             var copy = Preferences.Load(path);
-            Require(copy.Theme == 2 && copy.Defaults == state.Defaults && copy.Presets.Single() == state.Presets.Single(), "restore");
+            Require(copy.DefaultFolder == dir.FullName && copy.Theme == 2 && copy.Defaults == state.Defaults && copy.Presets.Single() == state.Presets.Single(), "restore");
             Require(copy.History.Count == 50 && copy.History[0].Output == 55, "bounded history");
             copy.History.Clear();
             copy.Save(path);

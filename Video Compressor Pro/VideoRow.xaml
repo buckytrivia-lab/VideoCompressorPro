@@ -1,0 +1,47 @@
+﻿<UserControl x:Class="Video_Compressor_Pro.VideoRow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="0,0,0,10">
+        <Border Background="{ThemeResource TileFill}" BorderBrush="{ThemeResource LineBrush}" BorderThickness="1" CornerRadius="10"/>
+        <Border x:Name="Highlight" Background="{ThemeResource SelectedFill}" BorderBrush="{ThemeResource AccentInk}"
+                BorderThickness="1" CornerRadius="10" Visibility="Collapsed"/>
+        <Grid Padding="15,12" ColumnSpacing="14" SizeChanged="ResizeCard">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
+                <ColumnDefinition x:Name="OutputWidth" Width="Auto"/><ColumnDefinition x:Name="StatusWidth" Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid x:Name="Thumb" Width="96" Height="56" Background="{ThemeResource ThumbFill}" CornerRadius="6">
+                <Image x:Name="Still" Stretch="UniformToFill"/>
+                <FontIcon x:Name="Glyph" Glyph="&#xE768;" Foreground="{ThemeResource AccentInk}" FontSize="18"/>
+            </Grid>
+            <StackPanel x:Name="Info" Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                <TextBlock x:Name="FileName" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="Meta" FontSize="12" Foreground="{ThemeResource Muted}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="CompactMetadata" FontSize="12" Foreground="{ThemeResource Muted}" TextWrapping="Wrap"/>
+                <ProgressBar x:Name="Progress" Foreground="{ThemeResource AccentInk}" Background="{ThemeResource LineBrush}"
+                             AutomationProperties.Name="Current video" Maximum="100" Visibility="Collapsed"/>
+            </StackPanel>
+            <StackPanel x:Name="Metadata" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="FileTypeText" FontSize="12" TextTrimming="CharacterEllipsis" AutomationProperties.Name="Type" Width="54"/>
+                    <TextBlock x:Name="InputSize" FontSize="12" TextTrimming="CharacterEllipsis" AutomationProperties.Name="Size" Width="94"/>
+                    <TextBlock x:Name="LengthText" FontSize="12" TextTrimming="CharacterEllipsis" AutomationProperties.Name="Length" Width="82"/>
+                    <TextBlock x:Name="DimensionsText" FontSize="12" TextTrimming="CharacterEllipsis" AutomationProperties.Name="Resolution" Width="108"/>
+                </StackPanel>
+            <StackPanel x:Name="Figures" Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="2">
+                <TextBlock x:Name="Original" FontSize="12" TextAlignment="Right" Foreground="{ThemeResource Muted}"/>
+                <TextBlock x:Name="EstimateText" TextAlignment="Right" FontWeight="SemiBold" FontSize="15" Foreground="{ThemeResource AccentInk}"/>
+                <TextBlock x:Name="Growth" TextAlignment="Right" FontWeight="SemiBold" FontSize="15" Foreground="{ThemeResource DangerInk}" Visibility="Collapsed"/>
+                <TextBlock x:Name="Measured" TextAlignment="Right" FontWeight="SemiBold" FontSize="15" Foreground="{ThemeResource SuccessInk}" Visibility="Collapsed"/>
+            </StackPanel>
+            <Grid x:Name="TagArea" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+                <Border x:Name="Positive" Padding="9,5" CornerRadius="6" Background="{ThemeResource SuccessFill}">
+                    <TextBlock x:Name="Badge" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource SuccessInk}"/>
+                </Border>
+                <Border x:Name="Neutral" Padding="9,5" CornerRadius="6" Background="{ThemeResource LineBrush}" Visibility="Collapsed">
+                    <TextBlock x:Name="StateLabel" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource Muted}"/>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

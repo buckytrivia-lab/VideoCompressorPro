@@ -2,9 +2,9 @@
 
 A native, offline Windows video compressor intended for Microsoft Store distribution.
 
-Select one or more local videos. Choose a video, enter whole video kbps (1 to 100,000), choose whether to prefer hardware and select Compress. Pick a writable destination folder. The app defaults to a unique H.264 MP4 with stereo AAC when audio is present. Encoding may increase size. Windows codec support varies. Hardware use is unconfirmed.
+Add videos, check the destination (Downloads/Compressed by default) and select Start compressing. Finished shows measured results for this session. Delete all clears only the current list and never removes files. Expand Advanced settings for per-file targets, custom bitrate (1 to 100,000 whole kbps), resolution limits, frame rate, hardware and audio options. The top-right gear opens Settings. The app defaults to a unique H.264 MP4 with stereo AAC when audio is present. Encoding may increase size. Windows codec support varies. Hardware use is unconfirmed.
 
-For the first readable video, import displays stored dimensions, orientation, duration, reported frame rate, video and audio stream information and an optional Windows thumbnail. Changing the bitrate recalculates the estimated payload without decoding the video again. Compare the measured result with the source after encoding. Low-rate and quality warnings are heuristics. Metadata supplied by Windows can be absent or inaccurate, especially with variable frame rates. Missing essential stream information can prevent encoding.
+Each video card shows stored dimensions, duration and an optional Windows thumbnail. Hover over the name for orientation and stream information. Changing the bitrate recalculates the estimated payload without decoding the video again. Compare the measured result with the source after encoding. Low-rate and quality warnings are heuristics. Metadata supplied by Windows can be absent or inaccurate, especially with variable frame rates. Missing essential stream information can prevent encoding.
 
 Storage comparisons, presets, history and themes are available. Visual polish and Store preparation remain pending. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
 
@@ -39,11 +39,11 @@ Enter decimal MB or GB, or the percentage to remove. Targets are approximate. Th
 
 ## M5
 
-Choose Smaller file, Balanced (default), Higher quality or custom bitrate, size or reduction. Drop local videos or use Alt+O. Alt+C opens destination selection. Compare original, estimated and measured bytes. Presets are relative, not guaranteed quality levels.
+Choose Maximum compression, Balanced (default), Low compression or use Advanced settings for custom bitrate, size or reduction. Drop local videos or use Alt+O. Browse changes the destination. Alt+C starts compression. Compare original, estimated and measured bytes. Presets are relative, not guaranteed quality levels.
 
 ## M6
 
-Choose or drop multiple videos to replace the current selection. Preview and estimate refer to the first readable clip. Settings apply to each file independently. Pause after current waits between files. Cancel stops remaining work and keeps completed outputs. Reselect failed files to retry.
+Add files or drop a folder to append to the queue. Folder import reads the top level. Each row shows its own estimate. Settings apply to each file independently. Pause after current waits between files. Cancel stops remaining work and keeps completed outputs. Reselect failed files to retry.
 
 ## M7
 
@@ -51,7 +51,7 @@ Expand Video and audio for a short-edge limit, fps cap, AAC bitrate or audio rem
 
 ## M8
 
-Under Preferences, select System, Light or Dark and save current settings and theme to restore them at launch. Add, apply or remove up to 20 named presets. History keeps the last 50 successful outputs locally by time, codec and byte counts. Clear history removes those entries without touching videos.
+Open Settings (Alt+S) beside Open output folder. General previews System, Light or Dark and lets you select a default output folder. The Compression tab manages presets and can make the current settings the startup defaults. Save applies changes and Cancel discards them, including any theme preview. Add, apply or remove up to 20 named presets. History keeps up to 50 successful output filenames, times, codecs and byte counts locally. Turn off Remember successful compressions and save to stop adding new entries. Clear history removes those entries without touching videos.
 
 ## M9
 

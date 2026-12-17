@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Application
     x:Class="Video_Compressor_Pro.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -6,6 +6,53 @@
     xmlns:local="using:Video_Compressor_Pro">
     <Application.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="CanvasFill" Color="#0B1017"/>
+                    <SolidColorBrush x:Key="SurfaceFill" Color="#121B26"/>
+                    <SolidColorBrush x:Key="TileFill" Color="#172231"/>
+                    <SolidColorBrush x:Key="LineBrush" Color="#233349"/>
+                    <SolidColorBrush x:Key="BtnFill" Color="#1D2B3D"/>
+                    <SolidColorBrush x:Key="Muted" Color="#99ADC4"/>
+                    <SolidColorBrush x:Key="AccentInk" Color="#20D2EA"/>
+                    <SolidColorBrush x:Key="SelectedFill" Color="#102B36"/>
+                    <SolidColorBrush x:Key="SuccessInk" Color="#45DF84"/>
+                    <SolidColorBrush x:Key="SuccessFill" Color="#103321"/>
+                    <SolidColorBrush x:Key="DangerInk" Color="#FF928C"/>
+                    <SolidColorBrush x:Key="ThumbFill" Color="#244159"/>
+                    <SolidColorBrush x:Key="HandleFill" Color="#1A2635"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="CanvasFill" Color="#F5F8FC"/>
+                    <SolidColorBrush x:Key="SurfaceFill" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="TileFill" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="LineBrush" Color="#D5E1EB"/>
+                    <SolidColorBrush x:Key="BtnFill" Color="#E4EDF5"/>
+                    <SolidColorBrush x:Key="Muted" Color="#506477"/>
+                    <SolidColorBrush x:Key="AccentInk" Color="#006C80"/>
+                    <SolidColorBrush x:Key="SelectedFill" Color="#DCF6FA"/>
+                    <SolidColorBrush x:Key="SuccessInk" Color="#09703C"/>
+                    <SolidColorBrush x:Key="SuccessFill" Color="#DDF6E7"/>
+                    <SolidColorBrush x:Key="DangerInk" Color="#B52826"/>
+                    <SolidColorBrush x:Key="ThumbFill" Color="#C6E5F0"/>
+                    <SolidColorBrush x:Key="HandleFill" Color="#DCE6EF"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="CanvasFill" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="SurfaceFill" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="TileFill" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="LineBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="BtnFill" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="Muted" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="AccentInk" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="SelectedFill" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="SuccessInk" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="SuccessFill" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="DangerInk" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="ThumbFill" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="HandleFill" Color="{ThemeResource SystemColorWindowColor}"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <!-- Other merged dictionaries here -->

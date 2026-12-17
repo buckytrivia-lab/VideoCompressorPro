@@ -69,6 +69,7 @@ internal static class NativeTests
             var reports = new Reports();
             var measured = await Compression.RunAsync(source, folder, new Plan(450), audio, reports, default);
             var output = measured.File;
+            Check(output.Name == Path.GetFileName(output.Path) && output.Name.StartsWith("sample compressed") && output.Name != existing.Name);
             Check(measured.Bytes == new FileInfo(output.Path).Length && source.Bytes == new FileInfo(file.Path).Length);
             Check(source.Fps > 0 && source.Video.Subtype == "H264" && source.Predict(450) != null);
             using (var thumbnail = await source.ThumbnailAsync())

@@ -13,19 +13,22 @@ internal sealed record Choices(int Method = 5, double Value = 2000, int Resoluti
 }
 
 internal sealed record SavedPreset(string Name, Choices Options);
-internal sealed record HistoryEntry(DateTimeOffset When, long Original, long Output, bool Hevc);
+internal sealed record HistoryEntry(DateTimeOffset When, long Original, long Output, bool Hevc, string? FileName = null);
 
 internal sealed class Preferences
 {
     public int Version { get; set; } = 1;
     public Choices Defaults { get; set; } = new();
     public int Theme { get; set; }
+    public string? DefaultFolder { get; set; }
     public List<SavedPreset> Presets { get; set; } = [];
+    public bool RememberHistory { get; set; } = true;
     public List<HistoryEntry> History { get; set; } = [];
 
     public void Record(HistoryEntry item)
     {
-        History.Insert(0, item);
+        if (!RememberHistory) return;
+        History.Insert(0, item with { FileName = Path.GetFileName(item.FileName) });
         if (History.Count > 50) History.RemoveAt(50);
     }
 

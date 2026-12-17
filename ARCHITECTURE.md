@@ -66,7 +66,7 @@ Limits preserve smaller inputs, round scaled dimensions to even values and keep 
 
 ## M8
 
-The packaged local folder holds a versioned UTF-8 JSON document using source-generated System.Text.Json metadata. Replace using an exclusive temporary file in the same directory. An unreadable schema disables writes to preserve existing data. No media paths, thumbnails or file names are recorded. Test interactive theme switching, restart, preset application and clear history. Concurrent windows can overwrite each other’s settings.
+The packaged local folder holds a versioned UTF-8 JSON document using source-generated System.Text.Json metadata. Replace using an exclusive temporary file in the same directory. An unreadable schema disables writes to preserve existing data. History stores output basenames only, without directory paths or thumbnails. Older entries have no filename. Disabling recording preserves previous entries. General settings can store a user-selected default output directory locally. Without packaged storage, the standalone preview uses the VideoCompressorPro folder under LocalAppData. The Settings dialog stages edits in memory until Save. Test interactive theme switching, restart, preset application and clear history. Concurrent windows can overwrite each other’s settings.
 
 ## M9
 

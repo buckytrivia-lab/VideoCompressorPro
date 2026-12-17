@@ -1,0 +1,116 @@
+﻿<ContentDialog
+    x:Class="Video_Compressor_Pro.SettingsDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:local="using:Video_Compressor_Pro"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    PrimaryButtonText="Save" CloseButtonText="Cancel" PrimaryButtonClick="Commit"
+    DefaultButton="Primary" Background="{ThemeResource SurfaceFill}" CornerRadius="14">
+    <ContentDialog.Resources>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource Muted}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+    </ContentDialog.Resources>
+    <ContentDialog.Title>
+        <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold"/>
+    </ContentDialog.Title>
+    <Grid x:Name="Body" Width="480" RowSpacing="12">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Pivot x:Name="Pages" Height="380" Margin="-10,0,-10,0">
+            <PivotItem Header="General">
+                <ScrollViewer>
+                    <StackPanel Spacing="18" Padding="0,6,6,8">
+                        <StackPanel Spacing="8">
+                            <ComboBox x:Name="Appearance" Header="Appearance" ToolTipService.ToolTip="Preview a theme. Save to keep it." HorizontalAlignment="Stretch">
+                                <x:String>System</x:String><x:String>Light</x:String><x:String>Dark</x:String>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Default output folder"/>
+                            <TextBox x:Name="Folder" IsReadOnly="True" PlaceholderText="Downloads\Compressed" AutomationProperties.Name="Default output folder"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Browse…" Click="Browse" />
+                                <Button Content="Clear" Click="ClearFolder"/>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Hint}" Text="Existing files are kept. New files get a unique name."/>
+                        </StackPanel>
+                        <Button Content="Reset to defaults" Margin="0,12,0,0" Click="Reset"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Header="Compression">
+                <ScrollViewer>
+                    <StackPanel Spacing="18" Padding="0,6,6,8">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Current compression settings" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="Current" TextWrapping="Wrap" Style="{StaticResource Hint}"/>
+                            <CheckBox x:Name="UseDefaults" Content="Use these settings on startup" />
+                            <TextBlock Text="New preset"/>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBox x:Name="PresetName" PlaceholderText="New preset name" MaxLength="40" AutomationProperties.Name="New preset name"/>
+                                <Button Grid.Column="1" Content="Add preset" Click="AddPreset" />
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Spacing="8">
+                            <ComboBox x:Name="Saved" Header="Custom presets" PlaceholderText="Select a preset" HorizontalAlignment="Stretch"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="Apply" Content="Apply" Click="ApplyPreset"/>
+                                <Button x:Name="Remove" Content="Remove" Click="RemovePreset"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+            <PivotItem Header="History">
+                <Grid RowSpacing="12">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <StackPanel Spacing="6">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="Remember successful compressions" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            <ToggleSwitch x:Name="Remember" Grid.Column="1" AutomationProperties.Name="Remember successful compressions"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}" Text="Keeps the last 50 output filenames, times and sizes on this device."/>
+                    </StackPanel>
+                    <ListView x:Name="Recent" Grid.Row="1" SelectionMode="None" AutomationProperties.Name="Local history" HorizontalContentAlignment="Stretch">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:HistoryRow">
+                                <Grid Padding="0,10" ColumnSpacing="12" BorderBrush="{ThemeResource LineBrush}" BorderThickness="0,0,0,1">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <Border Background="{ThemeResource SelectedFill}" Padding="10,7" CornerRadius="6" VerticalAlignment="Center">
+                                        <TextBlock Text="MP4" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource AccentInk}"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="3">
+                                        <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{x:Bind Details}" TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource Muted}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="NoHistory" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Text="No compression history yet" Style="{StaticResource Hint}"/>
+                    <Button x:Name="Clear" Grid.Row="2" Content="Clear history" Click="ClearHistory"/>
+                </Grid>
+            </PivotItem>
+            <PivotItem Header="About">
+                <ScrollViewer>
+                    <StackPanel Spacing="12" Padding="8,24,8,8" HorizontalAlignment="Center">
+                        <Grid Width="88" Height="88" CornerRadius="22" Background="{ThemeResource SelectedFill}" HorizontalAlignment="Center">
+                            <FontIcon Glyph="&#xE714;" FontSize="42" Foreground="{ThemeResource AccentInk}"/>
+                        </Grid>
+                        <TextBlock Text="Video Compressor Pro" FontSize="20" FontWeight="SemiBold" TextAlignment="Center"/>
+                        <TextBlock Text="Native, offline video compression" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="VersionText" Style="{StaticResource Hint}" TextAlignment="Center"/>
+                        <TextBlock Style="{StaticResource Hint}" TextAlignment="Center" MaxWidth="370"
+                                   Text="Your videos stay on this device. Originals are preserved and compressed copies are saved separately."/>
+                        <TextBlock Style="{StaticResource Hint}" TextAlignment="Center" MaxWidth="370"
+                                   Text="Output sizes are estimates. Results depend on the video content and available encoder."/>
+                    </StackPanel>
+                </ScrollViewer>
+            </PivotItem>
+        </Pivot>
+        <TextBlock Grid.Row="1" x:Name="Notice" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"/>
+    </Grid>
+</ContentDialog>
