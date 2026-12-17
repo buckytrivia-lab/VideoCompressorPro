@@ -1,6 +1,8 @@
 ﻿# Video Compressor Pro contributor instructions
 
 ## Resume safely
+Read [Windows app standards](WINDOWS_APP_STANDARDS.md) and apply the relevant checks throughout development. The AI upscaler appendix is for a separate project and does not authorize changes here.
+
 Read this file, README.md, ROADMAP.md and ARCHITECTURE.md. Recover the latest user authorization and manual test results. Verify the repository root, status including untracked files, staged and unstaged diffs, current branch, recent commits and remotes before editing. Preserve existing work. An unborn main is possible. If so, check for the ignored artifacts/M1-baseline snapshot and compare it with current files. Never stage the entire working tree as a baseline. Do not assume approval from documentation.
 
 ## Scope
