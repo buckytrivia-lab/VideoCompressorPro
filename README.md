@@ -8,6 +8,10 @@ Each video card shows stored dimensions, duration and an optional Windows thumbn
 
 Storage comparisons, presets, history and themes are available. The application uses independent compression artwork. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
 
+## Release candidate
+
+See [release checks and packaging](RELEASE.md) for the unsigned x64 1.0.0.0 candidate, known limitations and remaining Store steps. The [privacy policy](PRIVACY.md) and [Store listing](STORE.md) are drafts.
+
 ## Development
 
 Use Windows 11 x64, Visual Studio with WinUI and MSIX development tools, Windows SDK 10.0.26100.0, a .NET SDK supporting net10.0 and .slnx, and the .NET 10 runtime. The inspected machine has Visual Studio 18 and SDK 11.0.101. Restore requires NuGet access or previously cached packages. The application uses C#, XAML and Windows App SDK 2.7.2. Use the packaged launch profile for Windows App Runtime activation.
