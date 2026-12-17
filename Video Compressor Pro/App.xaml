@@ -14,7 +14,8 @@
                     <SolidColorBrush x:Key="LineBrush" Color="#233349"/>
                     <SolidColorBrush x:Key="BtnFill" Color="#1D2B3D"/>
                     <SolidColorBrush x:Key="Muted" Color="#99ADC4"/>
-                    <SolidColorBrush x:Key="AccentInk" Color="#20D2EA"/>
+                    <Color x:Key="WorkspaceAccent">#20D2EA</Color>
+                    <SolidColorBrush x:Key="AccentInk" Color="{ThemeResource WorkspaceAccent}"/>
                     <SolidColorBrush x:Key="SelectedFill" Color="#102B36"/>
                     <SolidColorBrush x:Key="SuccessInk" Color="#45DF84"/>
                     <SolidColorBrush x:Key="SuccessFill" Color="#103321"/>
@@ -29,7 +30,8 @@
                     <SolidColorBrush x:Key="LineBrush" Color="#D5E1EB"/>
                     <SolidColorBrush x:Key="BtnFill" Color="#E4EDF5"/>
                     <SolidColorBrush x:Key="Muted" Color="#506477"/>
-                    <SolidColorBrush x:Key="AccentInk" Color="#006C80"/>
+                    <Color x:Key="WorkspaceAccent">#006C80</Color>
+                    <SolidColorBrush x:Key="AccentInk" Color="{ThemeResource WorkspaceAccent}"/>
                     <SolidColorBrush x:Key="SelectedFill" Color="#DCF6FA"/>
                     <SolidColorBrush x:Key="SuccessInk" Color="#09703C"/>
                     <SolidColorBrush x:Key="SuccessFill" Color="#DDF6E7"/>
@@ -44,6 +46,7 @@
                     <SolidColorBrush x:Key="LineBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
                     <SolidColorBrush x:Key="BtnFill" Color="{ThemeResource SystemColorWindowColor}"/>
                     <SolidColorBrush x:Key="Muted" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <StaticResource x:Key="WorkspaceAccent" ResourceKey="SystemColorHighlightColor"/>
                     <SolidColorBrush x:Key="AccentInk" Color="{ThemeResource SystemColorWindowTextColor}"/>
                     <SolidColorBrush x:Key="SelectedFill" Color="{ThemeResource SystemColorWindowColor}"/>
                     <SolidColorBrush x:Key="SuccessInk" Color="{ThemeResource SystemColorWindowTextColor}"/>

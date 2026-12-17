@@ -2,11 +2,11 @@
 
 A native, offline Windows video compressor intended for Microsoft Store distribution.
 
-Add videos, check the destination (Downloads/Compressed by default) and select Start compressing. Finished shows measured results for this session. Use × to remove one entry or Delete all to clear the current list. Neither action deletes files or clears history. Removal is disabled during import and compression. Expand Advanced settings for per-file targets, custom bitrate (1 to 100,000 whole kbps), resolution limits, frame rate, hardware and audio options. The top-right gear opens Settings. The app defaults to a unique H.264 MP4 with stereo AAC when audio is present. Encoding may increase size. Windows codec support varies. Hardware use is unconfirmed.
+Add videos, check the destination (Downloads/Compressed by default) and select Start compressing. Finished shows measured results for this session. Use × to remove one entry or Clear queue or Clear finished to clear the current list. Neither action deletes files or clears history. Removal is disabled during import and compression. Expand Advanced settings for per-file targets, custom bitrate (1 to 100,000 whole kbps), resolution limits, frame rate, hardware and audio options. The top-right gear opens Settings. The app defaults to a unique H.264 MP4 with stereo AAC when audio is present. Encoding may increase size. Windows codec support varies. Hardware use is unconfirmed.
 
 Each video card shows stored dimensions, duration and an optional Windows thumbnail. Hover over the name for orientation and stream information. Changing the bitrate recalculates the estimated payload without decoding the video again. Compare the measured result with the source after encoding. Low-rate and quality warnings are heuristics. Metadata supplied by Windows can be absent or inaccurate, especially with variable frame rates. Missing essential stream information can prevent encoding.
 
-Storage comparisons, presets, history and themes are available. Visual polish and Store preparation remain pending. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
+Storage comparisons, presets, history and themes are available. The application uses independent compression artwork. See [the roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md).
 
 ## Development
 
@@ -39,7 +39,7 @@ Enter decimal MB or GB, or the percentage to remove. Targets are approximate. Th
 
 ## M5
 
-Choose Maximum compression, Balanced (default), Low compression or use Advanced settings for custom bitrate, size or reduction. Drop local videos or use Alt+O. Browse changes the destination. Alt+C starts compression. Compare original, estimated and measured bytes. Presets are relative, not guaranteed quality levels.
+Choose Maximum, Balanced (default), Light or use Advanced settings for custom bitrate, size or reduction. Drop local videos or use Alt+O. Browse changes the destination. Alt+C starts compression. Compare original, estimated and measured bytes. Maximum prioritizes smaller files, Balanced suits everyday use and Light preserves more detail. When estimates suggest no savings, leave the skip option unchecked to proceed or select it to keep those files queued. Clear it to include them again. Presets are relative, not guaranteed quality levels.
 
 ## M6
 

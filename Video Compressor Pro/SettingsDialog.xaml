@@ -6,6 +6,29 @@
     PrimaryButtonText="Save" CloseButtonText="Cancel" PrimaryButtonClick="Commit"
     DefaultButton="Primary" Background="{ThemeResource SurfaceFill}" CornerRadius="14">
     <ContentDialog.Resources>
+        <SolidColorBrush x:Key="PivotHeaderItemSelectedPipeFill" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="PivotHeaderItemForegroundSelected" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="PivotHeaderItemFocusPipeFill" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="ButtonForegroundPressed" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="AccentButtonBackground" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="AccentButtonBorderBrushPointerOver" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="AccentButtonBorderBrushPressed" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="{ThemeResource WorkspaceAccent}"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="{ThemeResource WorkspaceAccent}"/>
         <Style x:Key="Hint" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{ThemeResource Muted}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -98,7 +121,7 @@
                 <ScrollViewer>
                     <StackPanel Spacing="12" Padding="8,24,8,8" HorizontalAlignment="Center">
                         <Grid Width="88" Height="88" CornerRadius="22" Background="{ThemeResource SelectedFill}" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE714;" FontSize="42" Foreground="{ThemeResource AccentInk}"/>
+                            <Image Source="ms-appx:///Assets/Square44x44Logo.png" AutomationProperties.AccessibilityView="Raw"/>
                         </Grid>
                         <TextBlock Text="Video Compressor Pro" FontSize="20" FontWeight="SemiBold" TextAlignment="Center"/>
                         <TextBlock Text="Native, offline video compression" TextAlignment="Center" TextWrapping="Wrap"/>

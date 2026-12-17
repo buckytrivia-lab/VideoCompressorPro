@@ -282,6 +282,7 @@ public sealed partial class MainPage : Page
         bool done = inspectingFinished && !Running;
         bool configure = !done && !Running;
         var rows = inspectingFinished ? finished : queue;
+        ClearList.Content = inspectingFinished ? "Clear finished" : "Clear queue";
         QueueTab.Content = queue.Count == 0 && finished.Count == 0 ? "Queue" : $"Queue ({queue.Count})";
         FinishedTab.Content = $"Finished ({finished.Count})";
         QueueLine.Visibility = Visible(!inspectingFinished);
@@ -306,13 +307,13 @@ public sealed partial class MainPage : Page
         Destination.Visibility = Visible(configure);
         Start.Visibility = Visible(configure && !busy);
         Stop.Visibility = Visible(active != null);
-        Pause.Visibility = Visible(Running && queue.Count > 1);
+        Pause.Visibility = Visible(Running && batchCount > 1);
         Activity.Visibility = Visible(Running);
         DoneTitle.Visibility = Visible(done && finished.Count > 0);
         ShowOutput.Visibility = Visible(done && finished.Count > 0);
         More.Visibility = Visible(done);
         More.IsEnabled = !busy;
-        Warnings.Visibility = Visibility.Collapsed;
+        Warnings.Visibility = SkipGrowth.Visibility = Visibility.Collapsed;
         if (Running) RunningTotals();
         else if (done) MeasuredTotals(finished, "Total saved");
         else UpdateEstimate();
@@ -328,6 +329,10 @@ public sealed partial class MainPage : Page
         return estimate?.Bytes + plan.Reserve;
     }
 
+    private void SkipGrowthClick(object sender, RoutedEventArgs args) => UpdateEstimate();
+
+    private int batchCount;
+
     private void UpdateEstimate()
     {
         if (Running || inspectingFinished || Start == null) return;
@@ -339,49 +344,47 @@ public sealed partial class MainPage : Page
             ? $"Advanced settings · {Rate.Value:0.###} {Method.SelectedIndex switch { 0 => "kbps", 1 => "MB", 2 => "GB", _ => "%" }}"
             : "Advanced settings";
         decimal original = 0, expected = 0;
-        var presetTotals = new decimal[3];
+        int unlikely = 0;
         int valid = 0;
-        bool excessive = false, low = false, fits = false, larger = false;
+        bool excessive = false, low = false, fits = false;
         foreach (var row in queue)
         {
-            var opts = OptionsFor(row.Item);
-            var (width, height) = opts.Fit(row.Item.Video.Width, row.Item.Video.Height);
-            for (int i = 0; i < 3; i++)
-            {
-                var preset = Plan.Preset((Mode)(4 + i), width, height, opts.Limit(row.Item.Fps), row.Item.Video.Bitrate);
-                if (preset != null)
-                    presetTotals[i] += Predict(row.Item, preset with { Options = opts }, out _) ?? 0;
-            }
             var plan = PlanFor(row.Item);
             var bytes = Predict(row.Item, plan, out var estimate);
             row.Ready(bytes, false);
             if (bytes == null || estimate == null) continue;
+            if (Savings.NoReduction(row.Item.Bytes, bytes))
+            {
+                unlikely++;
+                if (SkipGrowth.IsChecked == true) continue;
+            }
             valid++;
             original += row.Item.Bytes;
             expected += bytes.Value;
             excessive |= estimate.Excessive;
             low |= estimate.LowSourceRate;
-            larger |= bytes >= row.Item.Bytes;
+
             fits |= plan!.Target > 0 && plan.Target >= row.Item.Bytes;
         }
-        decimal totalSource = queue.Sum(row => (decimal)row.Item.Bytes);
-        string Hint(int i, string fallback) => totalSource <= 0 || presetTotals[i] <= 0 || presetTotals[i] >= totalSource
-            ? fallback : $"Saves ~{(totalSource - presetTotals[i]) * 100 / totalSource:0}%";
-        GoodHint.Text = Hint(0, "Smaller file");
-        BetterHint.Text = Hint(1, "Everyday use");
-        BestHint.Text = Hint(2, "More detail");
+        SkipGrowth.Visibility = Visible(unlikely > 0);
+        if (unlikely == 0) SkipGrowth.IsChecked = false;
+        int skipped = SkipGrowth.IsChecked == true ? unlikely : 0;
         Start.IsEnabled = !busy && valid > 0;
-        Start.Content = queue.Count == 0 ? "Start compressing" : $"Start compressing {queue.Count} video{(queue.Count == 1 ? "" : "s")}";
-        TotalLabel.Text = queue.Count == 0 ? "Total saving" : "Estimated total saving";
+        Start.Content = valid == 0 ? "Start compressing" : $"Start compressing {valid} video{(valid == 1 ? "" : "s")}";
+        TotalLabel.Text = expected > original ? "Estimated size increase" :
+            queue.Count == 0 ? "Total saving" : "Estimated total saving";
         Increase.Visibility = Visible(original > 0 && expected > original);
         TotalValue.Visibility = Visible(original > 0 && expected <= original);
         Increase.Text = TotalValue.Text = original == 0 ? "" : $"{Math.Abs(original - expected) * 100 / original:0.#}%{(expected > original ? " larger" : "")}";
-        TotalDetail.Text = valid == 0 ? (queue.Count == 0 ? "Add videos to see your estimate" : "No valid estimates") :
+        TotalDetail.Text = valid == 0 ? (queue.Count == 0 ? "Add videos to see your estimate" : skipped > 0 ? "No videos selected for compression" : "No valid estimates") :
             $"{Size(original)} → about {Size(expected)} · {valid} video{(valid == 1 ? "" : "s")}";
         var warnings = new List<string>();
-        if (valid < queue.Count) warnings.Add($"{queue.Count - valid} invalid targets will be skipped.");
+        int invalid = queue.Count - valid - skipped;
+        if (invalid > 0) warnings.Add($"{invalid} invalid targets will be skipped.");
         if (fits) warnings.Add("Some originals already fit.");
-        if (larger) warnings.Add("Some outputs may be larger.");
+        if (unlikely > 0) warnings.Add(skipped > 0
+            ? $"{skipped} will stay queued. Uncheck to compress anyway."
+            : $"{unlikely} of {queue.Count} may be the same size or larger. You can compress anyway.");
         if (low) warnings.Add("Some sources may already be heavily compressed.");
         if (excessive) warnings.Add("Low bitrate may reduce quality.");
         Warnings.Text = string.Join(" ", warnings);
@@ -405,7 +408,7 @@ public sealed partial class MainPage : Page
         Increase.Text = TotalValue.Text = Size(Math.Abs(before - after));
         TotalDetail.Text = before == 0 ? "No completed videos" :
             $"{Size(before)} → {Size(after)} · {Math.Abs(before - after) * 100 / before:0.#}% {(after > before ? "larger" : "smaller")}";
-        if (!inspectingFinished) CountText.Text = $"{count} of {queue.Count} done";
+        if (Running && !inspectingFinished) CountText.Text = $"{count} of {batchCount} done";
     }
 
     private void RunningTotals() => MeasuredTotals(queue, "Saved so far");
@@ -587,7 +590,11 @@ public sealed partial class MainPage : Page
 
     private async void Encode(object sender, RoutedEventArgs args)
     {
-        if (busy || queue.Count == 0) return;
+        if (busy || inspectingFinished) return;
+        var jobs = queue.Where(row => row.Expected.HasValue &&
+            !(SkipGrowth.IsChecked == true && Savings.NoReduction(row.Item.Bytes, row.Expected))).ToList();
+        if (jobs.Count == 0) return;
+        batchCount = jobs.Count;
         busy = true;
         inspectingFinished = false;
         var job = active = new CancellationTokenSource();
@@ -597,7 +604,7 @@ public sealed partial class MainPage : Page
         Percent.Text = "Overall 0%";
         Stage.Text = "Preparing…";
         Message("");
-        foreach (var row in queue)
+        foreach (var row in jobs)
         {
             row.Failure = null;
             row.Ready(row.Expected, true);
@@ -607,13 +614,13 @@ public sealed partial class MainPage : Page
         {
             var folder = await ResolveFolder();
             elapsed.Restart();
-            int failures = await batch.RunAsync(queue.Count, async i =>
+            int failures = await batch.RunAsync(jobs.Count, async i =>
             {
                 elapsed.Start();
                 index = i;
-                var row = queue[i];
+                var row = jobs[i];
                 var item = row.Item;
-                Stage.Text = $"Compressing {i + 1} of {queue.Count}";
+                Stage.Text = $"Compressing {i + 1} of {jobs.Count}";
                 if (!inspectingFinished) Cards.ScrollIntoView(row);
                 row.Report(0);
                 var plan = PlanFor(item) ?? throw new ArgumentOutOfRangeException();
@@ -624,9 +631,9 @@ public sealed partial class MainPage : Page
                     int percent = (int)Math.Clamp(value, 0, 100);
                     if (last == percent && value >= 0) return;
                     last = percent;
-                    if (value < 0) Stage.Text = $"Retrying {i + 1} of {queue.Count}";
+                    if (value < 0) Stage.Text = $"Retrying {i + 1} of {jobs.Count}";
                     row.Report(percent);
-                    Overall.Value = Math.Max(Overall.Value, (i * 100 + percent) / (double)queue.Count);
+                    Overall.Value = Math.Max(Overall.Value, (i * 100 + percent) / (double)jobs.Count);
                     ReportOverall();
                 });
                 var output = await Compression.RunAsync(item, folder, plan, Hardware.IsOn, progress, job.Token);
@@ -645,11 +652,11 @@ public sealed partial class MainPage : Page
             }, (i, error) =>
             {
                 index = -1;
-                Overall.Value = (i + 1) * 100d / queue.Count;
+                Overall.Value = (i + 1) * 100d / jobs.Count;
                 ReportOverall();
                 if (error != null)
                 {
-                    var row = queue[i];
+                    var row = jobs[i];
                     row.Failure = error switch
                     {
                         ArgumentOutOfRangeException => "Check target or bitrate",
@@ -660,7 +667,7 @@ public sealed partial class MainPage : Page
                 }
                 RunningTotals();
             }, () => { elapsed.Stop(); Stage.Text = "Queue paused"; }, job.Token);
-            Message(failures == 0 ? "" : $"{failures} failed. Change settings or reimport to retry.");
+            Message(failures == 0 ? (jobs.Count == queue.Count ? "" : $"{queue.Count - jobs.Count} left in the queue.") : $"{failures} failed. Change settings or reimport to retry.");
             inspectingFinished = failures == 0;
         }
         catch (Exception) when (job.IsCancellationRequested)

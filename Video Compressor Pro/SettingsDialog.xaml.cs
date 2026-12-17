@@ -73,7 +73,7 @@ public sealed partial class SettingsDialog : ContentDialog
         var mode = Selection.Method switch
         {
             0 => $"{Selection.Value} kbps", 1 => $"{Selection.Value} MB", 2 => $"{Selection.Value} GB",
-            3 => $"Reduce by {Selection.Value}%", 4 => "Maximum compression", 5 => "Balanced", _ => "Low compression"
+            3 => $"Reduce by {Selection.Value}%", 4 => "Maximum", 5 => "Balanced", _ => "Light"
         };
         var edge = Selection.Resolution switch { 1 => "480 px", 2 => "720 px", 3 => "1080 px", 4 => "2160 px", _ => "Original resolution" };
         var fps = Selection.Frames switch { 1 => "24 fps", 2 => "30 fps", 3 => "60 fps", _ => "Original frame rate" };

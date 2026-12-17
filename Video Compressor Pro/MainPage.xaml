@@ -37,7 +37,7 @@
         <Grid x:Name="Header" ColumnSpacing="22" Margin="0,0,0,14">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <TextBlock x:Name="Heading" Text="Video Compressor" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Foreground="{ThemeResource AccentInk}"/>
+            <TextBlock x:Name="Heading" Text="Video Compressor Pro" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Foreground="{ThemeResource AccentInk}"/>
             <StackPanel x:Name="Tabs" Grid.Column="1" Orientation="Horizontal" Spacing="16">
                 <Grid><Button x:Name="QueueTab" Style="{StaticResource Tab}" Click="ShowQueue" Content="Queue"/>
                     <Border x:Name="QueueLine" Height="2" VerticalAlignment="Bottom" Background="{ThemeResource AccentInk}"/></Grid>
@@ -113,7 +113,7 @@
                 <TextBlock x:Name="NoResults" Visibility="Collapsed" Text="No finished videos yet" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource Muted}"/>
                 <Grid x:Name="ListFooter" Grid.Row="1" Visibility="Collapsed">
                     <TextBlock x:Name="CountText" Style="{StaticResource Small}" VerticalAlignment="Center"/>
-                    <Button x:Name="ClearList" Content="Delete all" Foreground="{ThemeResource DangerInk}" HorizontalAlignment="Right"
+                    <Button x:Name="ClearList" Content="Clear queue" Foreground="{ThemeResource DangerInk}" HorizontalAlignment="Right"
                             Click="ClearRows" ToolTipService.ToolTip="Clear this list only. Files stay on disk."/>
                 </Grid>
             </Grid>
@@ -130,9 +130,9 @@
                                         <Border Background="{ThemeResource TileFill}" BorderBrush="{ThemeResource LineBrush}" BorderThickness="1" CornerRadius="10"/>
                                         <Border x:Name="GoodRing" Background="{ThemeResource SelectedFill}" BorderBrush="{ThemeResource AccentInk}" BorderThickness="1" CornerRadius="10" Visibility="Collapsed"/>
                                         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,6" Background="Transparent" MinHeight="78"
-                                                Click="QualityClick" Tag="4" AutomationProperties.Name="Maximum compression">
+                                                Click="QualityClick" Tag="4" AutomationProperties.Name="Maximum">
                                             <StackPanel Spacing="3">
-                                                <TextBlock x:Name="GoodTitle" Text="Maximum compression" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" TextAlignment="Center"/>
+                                                <TextBlock x:Name="GoodTitle" Text="Maximum" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" TextAlignment="Center"/>
                                                 <TextBlock x:Name="GoodHint" Text="Smaller file" Style="{StaticResource Small}" TextAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
@@ -152,9 +152,9 @@
                                         <Border Background="{ThemeResource TileFill}" BorderBrush="{ThemeResource LineBrush}" BorderThickness="1" CornerRadius="10"/>
                                         <Border x:Name="BestRing" Background="{ThemeResource SelectedFill}" BorderBrush="{ThemeResource AccentInk}" BorderThickness="1" CornerRadius="10" Visibility="Collapsed"/>
                                         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,6" Background="Transparent" MinHeight="78"
-                                                Click="QualityClick" Tag="6" AutomationProperties.Name="Low compression">
+                                                Click="QualityClick" Tag="6" AutomationProperties.Name="Light">
                                             <StackPanel Spacing="3">
-                                                <TextBlock x:Name="BestTitle" Text="Low compression" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" TextAlignment="Center"/>
+                                                <TextBlock x:Name="BestTitle" Text="Light" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" TextAlignment="Center"/>
                                                 <TextBlock x:Name="BestHint" Text="More detail" Style="{StaticResource Small}" TextAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
@@ -173,9 +173,9 @@
                                         <x:String>Target size (MB)</x:String>
                                         <x:String>Target size (GB)</x:String>
                                         <x:String>Reduce by (%)</x:String>
-                                        <x:String>Maximum compression</x:String>
+                                        <x:String>Maximum</x:String>
                                         <x:String>Balanced</x:String>
-                                        <x:String>Low compression</x:String>
+                                        <x:String>Light</x:String>
                                     </ComboBox>
                                     <NumberBox x:Name="Rate" Header="Value" Value="2000" Visibility="Collapsed"
                                                Minimum="0" SmallChange="100" SpinButtonPlacementMode="Compact"/>
@@ -209,7 +209,10 @@
                             <TextBlock x:Name="TotalValue" FontSize="28" FontWeight="Bold" Foreground="{ThemeResource SuccessInk}" Visibility="Collapsed"/>
                             <TextBlock x:Name="TotalDetail" Style="{StaticResource Small}" Text="Add videos to see your estimate"/>
                         </StackPanel>
-                        <TextBlock x:Name="Warnings" TextWrapping="Wrap" Foreground="{ThemeResource DangerInk}" FontSize="12" Visibility="Collapsed"/>
+                        <TextBlock x:Name="Warnings" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Foreground="{ThemeResource DangerInk}" FontSize="12" Visibility="Collapsed"/>
+                        <CheckBox x:Name="SkipGrowth" Content="Skip files with no estimated savings"
+                                  Visibility="Collapsed" Click="SkipGrowthClick"
+                                  ToolTipService.ToolTip="Skipped videos stay in the queue. Leave unchecked to compress anyway."/>
                         <StackPanel x:Name="Destination" Spacing="6">
                             <TextBlock Text="Save to" Style="{StaticResource Small}"/>
                             <Grid ColumnSpacing="8">
@@ -223,7 +226,14 @@
                     </StackPanel>
                 </ScrollViewer>
                 <StackPanel Grid.Row="1" Spacing="12">
-                    <Button x:Name="Start" Style="{StaticResource Primary}" Click="Encode" AccessKey="C" Content="Start compressing" IsEnabled="False"/>
+                    <Button x:Name="Start" Style="{StaticResource Primary}" Click="Encode" AccessKey="C" Content="Start compressing" IsEnabled="False">
+                        <Button.Resources>
+                            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#46D9ED"/>
+                            <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#17B7CE"/>
+                            <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#06111A"/>
+                            <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#06111A"/>
+                        </Button.Resources>
+                    </Button>
                     <Button x:Name="Pause" HorizontalAlignment="Stretch" Content="Pause after current" Click="TogglePause" Visibility="Collapsed"/>
                     <Button x:Name="Stop" HorizontalAlignment="Stretch" Content="Cancel all" Click="Cancel" Foreground="{ThemeResource DangerInk}" Visibility="Collapsed"/>
                     <Button x:Name="ShowOutput" Style="{StaticResource Primary}" Content="Open output folder" Click="LaunchFolder" Visibility="Collapsed"/>

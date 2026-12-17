@@ -2,6 +2,9 @@
 
 internal readonly record struct Savings(long Bytes, decimal Percent)
 {
+    public static bool NoReduction(long original, long? estimated) =>
+        original > 0 && estimated >= original;
+
     public static Savings? Compare(long original, long output) =>
         original > 0 && output >= 0 ? new(original - output, (original - output) * 100m / original) : null;
 }

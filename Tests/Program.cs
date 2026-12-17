@@ -11,6 +11,13 @@ var manifest = XDocument.Load(Path.Combine(app, "Package.appxmanifest"));
 var project = XDocument.Load(Path.Combine(app, "Video Compressor Pro.csproj"));
 var tests = new (string Name, Action Run)[]
 {
+    ("Skip only known estimates with no reduction", () =>
+    {
+        Require(Savings.NoReduction(100, 101) && Savings.NoReduction(100, 100), "growth or equal");
+        Require(!Savings.NoReduction(100, 99) && !Savings.NoReduction(0, 100) &&
+            !Savings.NoReduction(100, null), "smaller or unknown");
+        Require(!Savings.NoReduction(long.MaxValue, long.MaxValue - 1), "large file precision");
+    }),
     ("History stores output names only and respects recording preference", () =>
     {
         var dir = Directory.CreateTempSubdirectory("vcp-history-");
@@ -38,6 +45,7 @@ var tests = new (string Name, Action Run)[]
         {
             var path = Path.Combine(dir.FullName, "state.json");
             var state = Preferences.Load(path);
+            Require(state.Defaults.Method == 5, "Balanced on first launch");
             state.Theme = 2;
             state.DefaultFolder = dir.FullName;
             state.Defaults = new Choices(2, 0.125, 3, 2, 1, false, true, true);

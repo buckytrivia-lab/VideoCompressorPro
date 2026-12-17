@@ -1,6 +1,6 @@
 ﻿# Roadmap
 
-Every milestone requires manual review and explicit approval before progression. Dependencies refer to approved milestones. Target tolerances and performance budgets must be defined from measurements.
+Development through M11 is authorized. Store submission requires separate approval. Target tolerances and performance budgets must be defined from measurements.
 
 | Milestone and objective | Depends on | Acceptance criteria | Main risk | Status |
 |---|---|---|---|---|
@@ -13,5 +13,5 @@ Every milestone requires manual review and explicit approval before progression.
 | M7 — Advanced compression and codecs | M6 | Validate resolution, frame rate and audio choices, gate HEVC by capability and explain fallback | Codec availability and licensing | Implemented, manual review outstanding |
 | M8 — Settings, history and themes | M7 | Round-trip custom presets and preferences, clear local history and verify System, Light and Dark modes | Privacy and schema migration | Implemented, manual review outstanding |
 | M9 — Quality and performance optimization | M8 | Benchmark speed, memory, quality and size deviation across hardware and software against agreed budgets | Hardware variability | Implemented, manual review outstanding |
-| M10 — Branding and final UI polish | M9 | Verify independent icons, layout, scaling, keyboard access and contrast across supported themes | DPI and accessibility regressions | Pending |
+| M10 — Branding and final UI polish | M9 | Verify independent icons, layout, scaling, keyboard access and contrast across supported themes | DPI and accessibility regressions | Implemented. Manual DPI, contrast and keyboard checks remain |
 | M11 — Microsoft Store release preparation | M10 | Validate identity, privacy disclosures, package, clean install, upgrade, uninstall and certification checks before submission approval | Signing and Store requirements | Pending |
