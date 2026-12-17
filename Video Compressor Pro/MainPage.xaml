@@ -89,7 +89,7 @@
                         <Grid x:Name="ColumnHeaders" Padding="15,0,15,8" ColumnSpacing="14" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="96"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="166"/><ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="166"/><ColumnDefinition Width="110"/><ColumnDefinition Width="32"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="1" Text="Name" Style="{StaticResource Small}"/>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">

@@ -15,11 +15,15 @@ public sealed partial class VideoRow : UserControl
     internal const int ColumnThreshold = 940;
     private int generation;
 
-    internal VideoRow(Source item)
+    internal bool CanRemove { set => RemoveButton.IsEnabled = value; }
+
+    internal VideoRow(Source item, Action<VideoRow> remove)
     {
         InitializeComponent();
         Item = item;
         FileName.Text = item.File.Name;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(RemoveButton, $"Remove {FileName.Text} from list");
+        RemoveButton.Click += (_, _) => remove(this);
         var video = item.Video;
         var audio = item.Audio;
         var extension = Path.GetExtension(item.File.Name).TrimStart('.');
@@ -66,6 +70,7 @@ public sealed partial class VideoRow : UserControl
         Grid.SetColumn(Figures, small ? 0 : 3);
         Grid.SetColumnSpan(Figures, small ? 4 : 1);
         Grid.SetRow(TagArea, small ? 1 : 0);
+        Grid.SetColumnSpan(TagArea, small ? 2 : 1);
         Figures.Margin = small ? new Thickness(0,6,0,0) : default;
         Thumb.Width = small ? 64 : 96;
         Thumb.Height = small ? 40 : 56;

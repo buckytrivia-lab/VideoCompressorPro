@@ -9,6 +9,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
                 <ColumnDefinition x:Name="OutputWidth" Width="Auto"/><ColumnDefinition x:Name="StatusWidth" Width="Auto"/>
+                <ColumnDefinition Width="32"/>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Grid x:Name="Thumb" Width="96" Height="56" Background="{ThemeResource ThumbFill}" CornerRadius="6">
@@ -34,6 +35,11 @@
                 <TextBlock x:Name="Growth" TextAlignment="Right" FontWeight="SemiBold" FontSize="15" Foreground="{ThemeResource DangerInk}" Visibility="Collapsed"/>
                 <TextBlock x:Name="Measured" TextAlignment="Right" FontWeight="SemiBold" FontSize="15" Foreground="{ThemeResource SuccessInk}" Visibility="Collapsed"/>
             </StackPanel>
+            <Button x:Name="RemoveButton" Grid.Column="5" Width="32" Height="32" Padding="0"
+                    Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                    ToolTipService.ToolTip="Remove from this list only. Files stay on disk.">
+                <FontIcon Glyph="&#xE711;" FontSize="13"/>
+            </Button>
             <Grid x:Name="TagArea" Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
                 <Border x:Name="Positive" Padding="9,5" CornerRadius="6" Background="{ThemeResource SuccessFill}">
                     <TextBlock x:Name="Badge" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource SuccessInk}"/>

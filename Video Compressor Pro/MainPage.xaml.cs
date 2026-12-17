@@ -255,6 +255,14 @@ public sealed partial class MainPage : Page
     private void ShowQueue(object sender, RoutedEventArgs args) { inspectingFinished = false; Refresh(); }
     private void ShowFinished(object sender, RoutedEventArgs args) { inspectingFinished = true; Refresh(); }
 
+    private void RemoveRow(VideoRow row)
+    {
+        if (busy || !(inspectingFinished ? finished : queue).Remove(row)) return;
+        Cards.Items.Remove(row);
+        Message("");
+        Refresh();
+    }
+
     private void ClearRows(object sender, RoutedEventArgs args)
     {
         if (busy) return;
@@ -288,6 +296,7 @@ public sealed partial class MainPage : Page
             Cards.Items.Clear();
             foreach (var row in rows) Cards.Items.Add(row);
         }
+        foreach (var row in rows) row.CanRemove = !busy;
         CountText.Text = inspectingFinished ? $"{rows.Count} compressed" :
             $"{rows.Count} video{(rows.Count == 1 ? "" : "s")} · {Size(rows.Sum(x => (decimal)x.Item.Bytes))} total";
         Open.IsEnabled = Empty.IsHitTestVisible = ClearList.IsEnabled = BrowseButton.IsEnabled = !busy;
@@ -513,7 +522,7 @@ public sealed partial class MainPage : Page
             try
             {
                 var source = await Source.ReadAsync(file, job.Token);
-                queue.Add(new VideoRow(source));
+                queue.Add(new VideoRow(source, RemoveRow) { CanRemove = false });
                 added++;
                 if (added % 8 == 0) Message($"Reading videos… {added} added");
             }
